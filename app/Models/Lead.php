@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class Lead extends Model
+{
+    public const PROPERTY_TYPES = [
+        'Apartment',
+        'Villa',
+        'Townhouse',
+        'Penthouse',
+        'Plot',
+        'Commercial',
+        'Off-Plan',
+    ];
+
+    protected $fillable = [
+        'lead_code',
+        'client_name',
+        'phone',
+        'email',
+        'lead_source_id',
+        'source_name',
+        'budget',
+        'budget_text',
+        'preferred_location',
+        'property_type',
+        'project_id',
+        'manager_id',
+        'agent_id',
+        'lead_status_id',
+        'tags',
+        'meta_lead_id',
+        'campaign_name',
+        'ad_set_name',
+        'ad_name',
+        'form_name',
+        'form_answers',
+        'assigned_at',
+        'first_response_at',
+        'is_duplicate_flagged',
+        'created_by',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'budget' => 'decimal:2',
+            'tags' => 'array',
+            'form_answers' => 'array',
+            'assigned_at' => 'datetime',
+            'first_response_at' => 'datetime',
+            'is_duplicate_flagged' => 'boolean',
+        ];
+    }
+
+    public function status(): BelongsTo
+    {
+        return $this->belongsTo(LeadStatus::class, 'lead_status_id');
+    }
+
+    public function leadSource(): BelongsTo
+    {
+        return $this->belongsTo(LeadSource::class);
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function manager(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    public function agent(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'agent_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(LeadLog::class)->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(LeadNote::class)->orderByDesc('created_at');
+    }
+
+    public function callLogs(): HasMany
+    {
+        return $this->hasMany(CallLog::class)->orderByDesc('call_time');
+    }
+
+    public function followUps(): HasMany
+    {
+        return $this->hasMany(FollowUp::class)->orderByDesc('due_at');
+    }
+
+    public function openFollowUps(): HasMany
+    {
+        return $this->hasMany(FollowUp::class)->where('status', FollowUp::STATUS_OPEN)->orderBy('due_at');
+    }
+
+    public function siteVisits(): HasMany
+    {
+        return $this->hasMany(SiteVisit::class)->orderByDesc('scheduled_at');
+    }
+
+    public function client(): HasOne
+    {
+        return $this->hasOne(Client::class);
+    }
+
+    public function capiEvents(): HasMany
+    {
+        return $this->hasMany(CapiEventLog::class)->orderByDesc('created_at');
+    }
+
+    public function isFromMeta(): bool
+    {
+        return ! empty($this->meta_lead_id);
+    }
+
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        if ($user->isSuperAdmin()) {
+            return $query;
+        }
+
+        if ($user->isManager()) {
+            $teamOnly = CrmSetting::getBool('manager_team_only', true);
+            if (! $teamOnly) {
+                return $query;
+            }
+
+            $agentIds = $user->teamAgents()->pluck('id')->all();
+
+            return $query->where(function (Builder $q) use ($user, $agentIds) {
+                $q->where('manager_id', $user->id)
+                    ->orWhereIn('agent_id', $agentIds);
+            });
+        }
+
+        return $query->where('agent_id', $user->id);
+    }
+
+    public static function generateCode(): string
+    {
+        $next = (int) (self::max('id') ?? 0) + 1;
+
+        do {
+            $code = sprintf('TPD-%05d', $next);
+            $next++;
+        } while (self::where('lead_code', $code)->exists());
+
+        return $code;
+    }
+
+    public function formattedBudget(): string
+    {
+        if ($this->budget_text) {
+            return $this->budget_text;
+        }
+
+        if ($this->budget !== null) {
+            return 'AED ' . number_format((float) $this->budget, 0);
+        }
+
+        return '—';
+    }
+}

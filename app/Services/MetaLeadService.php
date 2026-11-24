@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CrmSetting;
+use App\Models\Lead;
+use App\Models\LeadSource;
+use App\Models\LeadStatus;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+class MetaLeadService
+{
+    public function __construct(
+        protected LeadAssignmentService $assignmentService,
+        protected MetaCapiService $capiService
+    ) {}
+
+    public function processWebhookPayload(array $payload): array
+    {
+        $createdLeads = [];
+        $entries = $payload['entry'] ?? [];
+
+        foreach ($entries as $entry) {
+            foreach ($entry['changes'] ?? [] as $change) {
+                if (($change['field'] ?? '') !== 'leadgen') {
+                    continue;
+                }
+
+                $value = $change['value'] ?? [];
+                $leadgenId = (string) ($value['leadgen_id'] ?? '');
+                if ($leadgenId === '') {
+                    continue;
+                }
+
+                $leadData = $this->fetchLeadFromGraphApi($leadgenId, $value);
+                if ($leadData) {
+                    $lead = $this->ingestMetaLead($leadData);
+                    if ($lead) {
+                        $createdLeads[] = $lead;
+                    }
+                }
+            }
+        }
+
+        CrmSetting::setValue('meta_last_lead_received_at', now()->toIso8601String(), 'meta');
+
+        return $createdLeads;
+    }
+
+    public function fetchLeadFromGraphApi(string $leadgenId, array $webhookValue = []): ?array
+    {
+        $accessToken = trim((string) CrmSetting::getValue('meta_access_token', ''));
+        $apiVersion = CrmSetting::getValue('meta_graph_version', 'v21.0') ?: 'v21.0';
+
+        // Allow direct field_data in simulated or forwarded webhook payloads
+        if (! empty($webhookValue['field_data'])) {
+            return $this->normalizeGraphPayload($leadgenId, $webhookValue);
+        }
+
+        if ($accessToken === '') {
+            CrmSetting::setValue('meta_last_error', "Lead {$leadgenId} received via webhook, but Meta Access Token is not configured.", 'meta');
+            Log::warning('Meta webhook received leadgen_id without access token configured', ['leadgen_id' => $leadgenId]);
+
+            return null;
+        }
+
+        try {
+            $response = Http::timeout(15)->get("https://graph.facebook.com/{$apiVersion}/{$leadgenId}", [
+                'access_token' => $accessToken,
+                'fields' => 'id,created_time,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,form_id,field_data',
+            ]);
+
+            if (! $response->successful()) {
+                $err = "Graph API failed for lead {$leadgenId}: HTTP {$response->status()} {$response->body()}";
+                CrmSetting::setValue('meta_last_error', $err, 'meta');
+                Log::error($err);
+
+                return null;
+            }
+
+            return $this->normalizeGraphPayload($leadgenId, $response->json());
+        } catch (Throwable $e) {
+            CrmSetting::setValue('meta_last_error', "Graph API exception for lead {$leadgenId}: {$e->getMessage()}", 'meta');
+            Log::error('Meta Graph API exception', ['leadgen_id' => $leadgenId, 'error' => $e->getMessage()]);
+
+            return null;
+        }
+    }
+
+    protected function normalizeGraphPayload(string $leadgenId, array $data): array
+    {
+        $fieldMap = CrmSetting::getJson('meta_field_mapping', [
+            'client_name' => 'full_name',
+            'phone' => 'phone_number',
+            'email' => 'email',
+            'budget_text' => 'budget',
+            'preferred_location' => 'preferred_location',
+            'property_type' => 'property_type',
+        ]);
+
+        $answers = [];
+        foreach ($data['field_data'] ?? [] as $field) {
+            $key = strtolower(trim((string) ($field['name'] ?? '')));
+            $vals = $field['values'] ?? [];
+            if ($key !== '') {
+                $answers[$key] = count($vals) === 1 ? $vals[0] : implode(', ', $vals);
+            }
+        }
+
+        $getMapped = function (string $crmField, array $fallbacks = []) use ($fieldMap, $answers): ?string {
+            $mappedKey = strtolower(trim((string) ($fieldMap[$crmField] ?? '')));
+            if ($mappedKey !== '' && isset($answers[$mappedKey]) && $answers[$mappedKey] !== '') {
+                return (string) $answers[$mappedKey];
+            }
+            foreach ($fallbacks as $fb) {
+                if (isset($answers[$fb]) && $answers[$fb] !== '') {
+                    return (string) $answers[$fb];
+                }
+            }
+
+            return null;
+        };
+
+        $budgetRaw = $getMapped('budget_text', ['budget', 'your_budget', 'price_range']);
+        $numericBudget = null;
+        if ($budgetRaw && preg_match('/[\d,\.]+/', $budgetRaw, $m)) {
+            $cleaned = (float) str_replace(',', '', $m[0]);
+            if ($cleaned > 0) {
+                $numericBudget = $cleaned;
+            }
+        }
+
+        return [
+            'meta_lead_id' => $leadgenId,
+            'client_name' => $getMapped('client_name', ['full_name', 'name', 'first_name']) ?? 'Meta Lead',
+            'phone' => $getMapped('phone', ['phone_number', 'phone', 'mobile']) ?? '',
+            'email' => $getMapped('email', ['email', 'email_address']),
+            'budget' => $numericBudget,
+            'budget_text' => $budgetRaw,
+            'preferred_location' => $getMapped('preferred_location', ['preferred_location', 'location', 'city', 'area']),
+            'property_type' => $getMapped('property_type', ['property_type', 'unit_type', 'bedrooms']),
+            'campaign_name' => $data['campaign_name'] ?? ($data['campaign_id'] ?? null),
+            'ad_set_name' => $data['adset_name'] ?? ($data['adset_id'] ?? null),
+            'ad_name' => $data['ad_name'] ?? ($data['ad_id'] ?? null),
+            'form_name' => $data['form_name'] ?? ($data['form_id'] ?? null),
+            'form_answers' => $answers,
+        ];
+    }
+
+    public function ingestMetaLead(array $data, ?User $actor = null): ?Lead
+    {
+        $metaLeadId = (string) ($data['meta_lead_id'] ?? '');
+        if ($metaLeadId !== '' && Lead::where('meta_lead_id', $metaLeadId)->exists()) {
+            return Lead::where('meta_lead_id', $metaLeadId)->first();
+        }
+
+        $normalizedPhone = PhoneNormalizer::normalize($data['phone'] ?? '');
+        $duplicateRule = CrmSetting::getValue('duplicate_phone_rule', 'flag'); // skip, update, flag
+
+        $existingByPhone = $normalizedPhone !== '' ? Lead::where('phone', $normalizedPhone)->first() : null;
+        $isDuplicateFlagged = false;
+
+        if ($existingByPhone) {
+            if ($duplicateRule === 'skip') {
+                return $existingByPhone;
+            }
+            if ($duplicateRule === 'update') {
+                $existingByPhone->update([
+                    'meta_lead_id' => $existingByPhone->meta_lead_id ?: $metaLeadId,
+                    'campaign_name' => $data['campaign_name'] ?? $existingByPhone->campaign_name,
+                    'ad_set_name' => $data['ad_set_name'] ?? $existingByPhone->ad_set_name,
+                    'ad_name' => $data['ad_name'] ?? $existingByPhone->ad_name,
+                    'form_name' => $data['form_name'] ?? $existingByPhone->form_name,
+                    'form_answers' => $data['form_answers'] ?? $existingByPhone->form_answers,
+                ]);
+                LeadLogService::record($existingByPhone, 'meta_captured', null, 'Updated existing lead from Meta Lead Ad', null, $actor);
+
+                return $existingByPhone;
+            }
+            $isDuplicateFlagged = true;
+        }
+
+        $metaSource = LeadSource::firstOrCreate(
+            ['name' => 'Meta'],
+            ['sort_order' => 1, 'is_active' => true, 'auto_assign_enabled' => true]
+        );
+        $defaultStatus = LeadStatus::defaultStatus();
+
+        $lead = Lead::create([
+            'lead_code' => Lead::generateCode(),
+            'client_name' => $data['client_name'] ?: 'Meta Lead',
+            'phone' => $normalizedPhone ?: ($data['phone'] ?? ''),
+            'email' => $data['email'] ?? null,
+            'lead_source_id' => $metaSource->id,
+            'source_name' => 'Meta',
+            'budget' => $data['budget'] ?? null,
+            'budget_text' => $data['budget_text'] ?? null,
+            'preferred_location' => $data['preferred_location'] ?? null,
+            'property_type' => $data['property_type'] ?? null,
+            'lead_status_id' => $defaultStatus->id,
+            'meta_lead_id' => $metaLeadId ?: null,
+            'campaign_name' => $data['campaign_name'] ?? null,
+            'ad_set_name' => $data['ad_set_name'] ?? null,
+            'ad_name' => $data['ad_name'] ?? null,
+            'form_name' => $data['form_name'] ?? null,
+            'form_answers' => $data['form_answers'] ?? null,
+            'is_duplicate_flagged' => $isDuplicateFlagged,
+            'created_by' => $actor?->id,
+        ]);
+
+        LeadLogService::record(
+            lead: $lead,
+            actionType: 'meta_captured',
+            oldValue: null,
+            newValue: $defaultStatus->name,
+            note: "Captured automatically from Meta Lead Ads (Campaign: " . ($lead->campaign_name ?? 'N/A') . ").",
+            actor: $actor
+        );
+
+        // Apply optional Round Robin assignment
+        $this->assignmentService->autoAssignIfEnabled($lead);
+
+        // Send initial CAPI Lead event if NEW status is mapped to Lead
+        $this->capiService->sendForStatus($lead, $defaultStatus, $actor);
+
+        CrmSetting::setValue('meta_last_lead_received_at', now()->toIso8601String(), 'meta');
+
+        return $lead->fresh(['status', 'manager', 'agent']);
+    }
+}
