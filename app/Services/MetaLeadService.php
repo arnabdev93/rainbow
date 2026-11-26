@@ -52,7 +52,7 @@ class MetaLeadService
 
     public function fetchLeadFromGraphApi(string $leadgenId, array $webhookValue = []): ?array
     {
-        $accessToken = trim((string) CrmSetting::getValue('meta_access_token', ''));
+        $accessToken = trim((string) (CrmSetting::getValue('meta_page_access_token') ?: CrmSetting::getValue('meta_access_token', '')));
         $apiVersion = CrmSetting::getValue('meta_graph_version', 'v21.0') ?: 'v21.0';
 
         // Allow direct field_data in simulated or forwarded webhook payloads
@@ -92,7 +92,10 @@ class MetaLeadService
 
     protected function normalizeGraphPayload(string $leadgenId, array $data): array
     {
-        $fieldMap = CrmSetting::getJson('meta_field_mapping', [
+        $formId = (string) ($data['form_id'] ?? '');
+        $metaForm = $formId !== '' ? \App\Models\MetaForm::where('meta_form_id', $formId)->first() : null;
+
+        $globalFieldMap = CrmSetting::getJson('meta_field_mapping', [
             'client_name' => 'full_name',
             'phone' => 'phone_number',
             'email' => 'email',
@@ -100,6 +103,10 @@ class MetaLeadService
             'preferred_location' => 'preferred_location',
             'property_type' => 'property_type',
         ]);
+
+        // Per-form field mapping overrides global defaults
+        $perFormMap = array_filter($metaForm?->field_mapping ?? [], fn ($v) => trim((string) $v) !== '');
+        $fieldMap = array_merge($globalFieldMap, $perFormMap);
 
         $answers = [];
         foreach ($data['field_data'] ?? [] as $field) {
@@ -135,6 +142,7 @@ class MetaLeadService
 
         return [
             'meta_lead_id' => $leadgenId,
+            'meta_form_id' => $formId ?: null,
             'client_name' => $getMapped('client_name', ['full_name', 'name', 'first_name']) ?? 'Meta Lead',
             'phone' => $getMapped('phone', ['phone_number', 'phone', 'mobile']) ?? '',
             'email' => $getMapped('email', ['email', 'email_address']),
@@ -142,16 +150,27 @@ class MetaLeadService
             'budget_text' => $budgetRaw,
             'preferred_location' => $getMapped('preferred_location', ['preferred_location', 'location', 'city', 'area']),
             'property_type' => $getMapped('property_type', ['property_type', 'unit_type', 'bedrooms']),
+            'project_id' => $metaForm?->project_id,
+            'manager_id' => $metaForm?->manager_id,
             'campaign_name' => $data['campaign_name'] ?? ($data['campaign_id'] ?? null),
             'ad_set_name' => $data['adset_name'] ?? ($data['adset_id'] ?? null),
             'ad_name' => $data['ad_name'] ?? ($data['ad_id'] ?? null),
-            'form_name' => $data['form_name'] ?? ($data['form_id'] ?? null),
+            'form_name' => $metaForm?->name ?? ($data['form_name'] ?? ($data['form_id'] ?? null)),
             'form_answers' => $answers,
         ];
     }
 
     public function ingestMetaLead(array $data, ?User $actor = null): ?Lead
     {
+        // Respect Per-Form Sync ON/OFF switch
+        $metaFormId = (string) ($data['meta_form_id'] ?? '');
+        if ($metaFormId !== '') {
+            $metaForm = \App\Models\MetaForm::where('meta_form_id', $metaFormId)->first();
+            if ($metaForm && ! $metaForm->is_sync_enabled) {
+                return null;
+            }
+        }
+
         $metaLeadId = (string) ($data['meta_lead_id'] ?? '');
         if ($metaLeadId !== '' && Lead::where('meta_lead_id', $metaLeadId)->exists()) {
             return Lead::where('meta_lead_id', $metaLeadId)->first();
@@ -200,6 +219,8 @@ class MetaLeadService
             'budget_text' => $data['budget_text'] ?? null,
             'preferred_location' => $data['preferred_location'] ?? null,
             'property_type' => $data['property_type'] ?? null,
+            'project_id' => $data['project_id'] ?? null,
+            'manager_id' => $data['manager_id'] ?? null,
             'lead_status_id' => $defaultStatus->id,
             'meta_lead_id' => $metaLeadId ?: null,
             'campaign_name' => $data['campaign_name'] ?? null,

@@ -9,6 +9,7 @@ use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
 use App\Http\Controllers\LeadStatusController;
 use App\Http\Controllers\ManagerController;
+use App\Http\Controllers\MetaOAuthController;
 use App\Http\Controllers\MetaWebhookController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
@@ -121,9 +122,16 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
         Route::post('/projects', [SettingsController::class, 'storeProject'])->name('projects.store');
         Route::post('/projects/{project}/toggle', [SettingsController::class, 'toggleProject'])->name('projects.toggle');
 
-        // Meta Lead Ads & CAPI
+        // Meta Lead Ads & CAPI (Automatic OAuth Login + Manual Override)
         Route::get('/meta', [SettingsController::class, 'meta'])->name('meta');
         Route::post('/meta', [SettingsController::class, 'updateMeta'])->name('meta.update');
+        Route::post('/meta/app-credentials', [MetaOAuthController::class, 'saveAppCredentials'])->name('meta.app-credentials');
+        Route::get('/meta/oauth/redirect', [MetaOAuthController::class, 'redirect'])->name('meta.oauth.redirect');
+        Route::get('/meta/oauth/callback', [MetaOAuthController::class, 'callback'])->name('meta.oauth.callback');
+        Route::post('/meta/select-assets', [MetaOAuthController::class, 'selectAssets'])->name('meta.select-assets');
+        Route::post('/meta/forms/{metaForm}', [MetaOAuthController::class, 'updateFormConfig'])->name('meta.forms.update');
+        Route::post('/meta/sync-leads', [MetaOAuthController::class, 'syncMissedLeads'])->name('meta.sync-leads');
+        Route::post('/meta/oauth/disconnect', [MetaOAuthController::class, 'disconnect'])->name('meta.oauth.disconnect');
         Route::post('/meta/simulate', [MetaWebhookController::class, 'simulateLead'])->name('meta.simulate');
         Route::post('/meta/capi/{capiEventLog}/retry', [MetaWebhookController::class, 'retryCapi'])->name('meta.capi.retry');
 

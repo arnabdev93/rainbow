@@ -104,20 +104,32 @@ class SettingsController extends Controller
         return back()->with('success', "Project '{$project->name}' updated.");
     }
 
-    public function meta(): View
+    public function meta(\App\Services\MetaOAuthService $oauthService): View
     {
         $meta = [
+            'app_id' => $oauthService->appId(),
+            'has_app_secret' => $oauthService->appSecret() !== '',
+            'is_app_configured' => $oauthService->isAppConfigured(),
+            'is_connected' => $oauthService->isConnected(),
+            'oauth_user_name' => CrmSetting::getValue('meta_oauth_user_name', ''),
+            'oauth_connected_at' => CrmSetting::getValue('meta_oauth_connected_at', ''),
+            'webhook_subscribed' => CrmSetting::getBool('meta_webhook_subscribed', false),
             'page_id' => CrmSetting::getValue('meta_page_id', ''),
+            'page_name' => CrmSetting::getValue('meta_page_name', ''),
             'ad_account_id' => CrmSetting::getValue('meta_ad_account_id', ''),
             'pixel_id' => CrmSetting::getValue('meta_pixel_id', ''),
             'access_token' => CrmSetting::getValue('meta_access_token', ''),
             'app_secret' => CrmSetting::getValue('meta_app_secret', ''),
             'verify_token' => CrmSetting::getValue('meta_verify_token', 'tpd_meta_verify_2026'),
             'test_event_code' => CrmSetting::getValue('meta_test_event_code', ''),
-            'graph_version' => CrmSetting::getValue('meta_graph_version', 'v21.0'),
+            'graph_version' => $oauthService->graphVersion(),
             'capi_enabled' => CrmSetting::getBool('meta_capi_enabled', true),
             'last_lead_received_at' => CrmSetting::getValue('meta_last_lead_received_at'),
             'last_error' => CrmSetting::getValue('meta_last_error'),
+            'discovered_pages' => CrmSetting::getJson('meta_discovered_pages', []),
+            'discovered_ad_accounts' => CrmSetting::getJson('meta_discovered_ad_accounts', []),
+            'discovered_pixels' => CrmSetting::getJson('meta_discovered_pixels', []),
+            'lead_forms' => CrmSetting::getJson('meta_lead_forms', []),
             'field_mapping' => CrmSetting::getJson('meta_field_mapping', [
                 'client_name' => 'full_name',
                 'phone' => 'phone_number',
@@ -131,8 +143,12 @@ class SettingsController extends Controller
         $statuses = LeadStatus::ordered()->get();
         $capiLogs = CapiEventLog::with('lead')->latest()->paginate(20);
         $webhookUrl = url('/webhooks/meta-leads');
+        $oauthRedirectUri = $oauthService->redirectUri();
+        $metaForms = \App\Models\MetaForm::with(['project', 'manager'])->orderByDesc('is_sync_enabled')->orderBy('name')->get();
+        $projects = Project::active()->orderBy('name')->get();
+        $managers = User::managers()->active()->orderBy('name')->get();
 
-        return view('settings.meta', compact('meta', 'statuses', 'capiLogs', 'webhookUrl'));
+        return view('settings.meta', compact('meta', 'statuses', 'capiLogs', 'webhookUrl', 'oauthRedirectUri', 'metaForms', 'projects', 'managers'));
     }
 
     public function updateMeta(Request $request): RedirectResponse

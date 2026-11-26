@@ -76,7 +76,9 @@ class LeadAssignmentService
         $poolIds = CrmSetting::getJson('round_robin_agent_ids', []);
 
         $query = User::agents()->active()->orderBy('id');
-        if (! empty($poolIds)) {
+        if ($lead->manager_id) {
+            $query->where('manager_id', $lead->manager_id);
+        } elseif (! empty($poolIds)) {
             $query->whereIn('id', $poolIds);
         }
 
