@@ -14,6 +14,7 @@ use App\Http\Controllers\MetaWebhookController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\UserDataController;
 
 // Swagger UI convenience alias
 Route::redirect('/api-docs', '/api/docs');
@@ -76,7 +77,6 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
             Route::post('/confirm', [LeadImportController::class, 'confirm'])->name('confirm');
             Route::get('/{importJob}/errors', [LeadImportController::class, 'downloadErrors'])->name('errors');
         });
-
         Route::get('/{lead}', [LeadController::class, 'show'])->name('show');
         Route::post('/{lead}/status', [LeadController::class, 'updateStatus'])->name('status');
         Route::post('/{lead}/assignment', [LeadController::class, 'updateAssignment'])->name('assignment');
@@ -88,6 +88,14 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
         Route::post('/{lead}/follow-ups', [ActivityController::class, 'storeFollowUp'])->name('follow-ups.store');
         Route::post('/{lead}/site-visits', [ActivityController::class, 'storeSiteVisit'])->name('site-visits.store');
         Route::post('/{lead}/convert', [ClientController::class, 'convertFromLead'])->name('convert');
+    });
+    Route::middleware('role:super_admin,manager')->prefix('my-data')->name('user-data.')->group(function () {
+        Route::get('/', [UserDataController::class, 'index'])->name('index');
+        Route::get('/template', [UserDataController::class, 'downloadTemplate'])->name('template');
+        Route::post('/preview', [UserDataController::class, 'preview'])->name('preview');
+        Route::post('/confirm', [UserDataController::class, 'confirm'])->name('confirm');
+        Route::post('/cancel', [UserDataController::class, 'cancel'])->name('cancel');
+        Route::get('/errors/{userDataImport}', [UserDataController::class, 'downloadErrors'])->name('errors');
     });
 
     // Follow-Ups & Site Visits Modules

@@ -260,6 +260,14 @@
                             </a>
                         </li>
                     @endif
+                    @if($u->isSuperAdmin() || $u->isManager())
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('user-data.*') ? 'active' : '' }}" href="{{ route('user-data.index') }}">
+                                <span class="nav-link-icon"><i class="ti ti-database-import"></i></span>
+                                <span class="nav-link-title">My Data</span>
+                            </a>
+                        </li>
+                    @endif
 
                     @if($u->isSuperAdmin())
                         <li class="nav-item mt-3">
