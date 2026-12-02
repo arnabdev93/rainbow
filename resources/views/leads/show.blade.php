@@ -13,7 +13,11 @@
             <i class="ti ti-briefcase me-1"></i> View Client ({{ $lead->client->client_code }})
         </a>
     @else
-        <form method="POST" action="{{ route('leads.convert', $lead) }}" onsubmit="return confirm('Convert this lead to a Client profile?')">
+        {{-- <form method="POST" action="{{ route('leads.convert', $lead) }}" onsubmit="return confirm('Convert this lead to a Client profile?')"> --}}
+        <form method="POST" action="{{ route('leads.convert', $lead) }}"
+              data-confirm="This lead will be converted into a Client profile."
+              data-confirm-title="Convert to Client profile?"
+              data-confirm-ok="Yes, Convert">
             @csrf
             <button type="submit" class="btn btn-outline-primary">
                 <i class="ti ti-user-check me-1"></i> Convert to Client
@@ -97,7 +101,11 @@
                 @endif
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ route('leads.status', $lead) }}" onsubmit="return confirm('Confirm status change? This will be logged in the immutable audit trail.')">
+                {{-- <form method="POST" action="{{ route('leads.status', $lead) }}" onsubmit="return confirm('Confirm status change? This will be logged in the immutable audit trail.')"> --}}
+                    <form method="POST" action="{{ route('leads.status', $lead) }}"
+                      data-confirm="This change will be logged in the immutable audit trail."
+                      data-confirm-title="Confirm status change?"
+                      data-confirm-ok="Yes, Update">
                     @csrf
                     <div class="mb-2">
                         <label class="form-label small">New Lead Status</label>
@@ -127,7 +135,11 @@
                     <div class="small text-secondary">Manager: <strong>{{ $lead->manager?->name ?? '—' }}</strong></div>
                     <div class="small text-secondary">Assigned Agent: <strong>{{ $lead->agent?->name ?? 'Unassigned' }}</strong></div>
                 @else
-                    <form method="POST" action="{{ route('leads.assignment', $lead) }}" onsubmit="return confirm('Confirm lead reassignment?')">
+                    {{-- <form method="POST" action="{{ route('leads.assignment', $lead) }}" onsubmit="return confirm('Confirm lead reassignment?')"> --}}
+                    <form method="POST" action="{{ route('leads.assignment', $lead) }}"
+                          data-confirm="The lead's assignment will be updated."
+                          data-confirm-title="Confirm lead reassignment?"
+                          data-confirm-ok="Yes, Reassign">
                         @csrf
                         @if(auth()->user()->isSuperAdmin())
                             <div class="mb-2">
@@ -360,5 +372,35 @@ if (assignMgr && assignAgt) {
             });
     });
 }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/notiflix@3.2.7/dist/notiflix-aio-3.2.7.min.js"></script>
+<script>
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+
+    e.preventDefault();
+    Notiflix.Confirm.show(
+        form.dataset.confirmTitle || 'Are you sure?',
+        form.dataset.confirm || '',
+        form.dataset.confirmOk || 'Yes',
+        'Cancel',
+        function () {                       // OK clicked
+            form.dataset.confirmed = '1';
+            form.submit();
+        },
+        function () {},                     // Cancel clicked
+        {
+            width: '340px',
+            borderRadius: '12px',
+            titleColor: form.dataset.confirmColor || '#B78E2D',
+            okButtonBackground: form.dataset.confirmColor || '#B78E2D',
+            cancelButtonBackground: '#e9ecef',
+            cancelButtonColor: '#333',
+            backgroundColor: '#ffffff',
+            messageColor: '#555',
+        }
+    );
+});
 </script>
 @endpush

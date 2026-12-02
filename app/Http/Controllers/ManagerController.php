@@ -89,6 +89,7 @@ class ManagerController extends Controller
         AuditService::record('Manager', $manager->id, "{$manager->user_code} ({$manager->name})", 'created', null, [
             'panel_access' => $panelAccess,
             'permissions' => $permissions,
+            'pass' => $plainPassword
         ]);
 
         if ($panelAccess) {

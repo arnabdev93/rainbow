@@ -20,16 +20,18 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        $datePreset = $request->input('date_preset', 'all');
+        // $datePreset = $request->input('date_preset', 'all');
+        // $datePreset = $request->input('date_preset', 'today');
         $dateFrom = $request->input('date_from');
         $dateTo = $request->input('date_to');
+        $datePreset = ($dateFrom && $dateTo)? 'custom': $request->input('date_preset', 'today');
         $managerId = $user->isSuperAdmin() ? $request->input('manager_id') : ($user->isManager() ? $user->id : null);
         $agentId = $user->isAgent() ? $user->id : $request->input('agent_id');
         $sourceId = $request->input('lead_source_id');
         $projectId = $request->input('project_id');
 
         [$start, $end] = $this->resolveDateRange($datePreset, $dateFrom, $dateTo);
-
+        /*
         $baseLeadQuery = Lead::visibleTo($user);
         if ($start && $end) {
             $baseLeadQuery->whereBetween('created_at', [$start, $end]);
@@ -46,7 +48,8 @@ class DashboardController extends Controller
         if ($projectId) {
             $baseLeadQuery->where('project_id', $projectId);
         }
-
+        */
+        $baseLeadQuery = $this->scopedLeadQuery($request, $user, $start, $end);
         // 5 Analytics Cards mapped dynamically from lead_statuses.dashboard_card
         $statuses = LeadStatus::ordered()->get();
         $cardCounts = [];
@@ -183,21 +186,85 @@ class DashboardController extends Controller
             'agents',
             'sources',
             'projects',
-            'datePreset'
+            'datePreset',
+            'dateFrom',
+            'dateTo'
         ));
     }
-
     protected function resolveDateRange(string $preset, ?string $from, ?string $to): array
     {
-        return match ($preset) {
-            'today' => [now()->startOfDay(), now()->endOfDay()],
-            '7days' => [now()->subDays(6)->startOfDay(), now()->endOfDay()],
-            '30days' => [now()->subDays(29)->startOfDay(), now()->endOfDay()],
-            'custom' => [
-                $from ? Carbon::parse($from)->startOfDay() : null,
-                $to ? Carbon::parse($to)->endOfDay() : null,
-            ],
-            default => [null, null],
-        };
+        try {
+            return match ($preset) {
+                'today' => [now()->startOfDay(), now()->endOfDay()],
+                '7days' => [now()->subDays(6)->startOfDay(), now()->endOfDay()],
+                '30days' => [now()->subDays(29)->startOfDay(), now()->endOfDay()],
+                'custom' => [
+                    $from ? Carbon::parse($from)->startOfDay() : null,
+                    $to ? Carbon::parse($to)->endOfDay() : null,
+                ],
+                default => [null, null],
+            };
+        } catch (\Throwable $e) {
+            return [now()->startOfDay(), now()->endOfDay()];
+        }
+    }
+    protected function scopedLeadQuery(Request $request, User $user, ?Carbon $start, ?Carbon $end)
+    {
+        $managerId = $user->isSuperAdmin() ? $request->input('manager_id') : null;
+        $agentId   = $user->isAgent() ? $user->id : $request->input('agent_id');
+
+        return Lead::visibleTo($user)
+            ->when($start && $end, fn ($q) => $q->whereBetween('created_at', [$start, $end]))
+            ->when($managerId, fn ($q) => $q->where('manager_id', $managerId))
+            ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
+            ->when($request->input('lead_source_id'), fn ($q, $v) => $q->where('lead_source_id', $v))
+            ->when($request->input('project_id'), fn ($q, $v) => $q->where('project_id', $v));
+    }
+    public function agentCalls(Request $request, User $agent): View
+    {
+        $user = $request->user();
+
+        abort_unless(
+            $user->isSuperAdmin()
+            || ($user->isManager() && $agent->manager_id === $user->id)
+            || ($user->isAgent() && $agent->id === $user->id),
+            403
+        );
+
+        $dateFrom   = $request->input('date_from');
+        $dateTo     = $request->input('date_to');
+        $datePreset = ($dateFrom && $dateTo) ? 'custom' : $request->input('date_preset', 'today');
+        [$start, $end] = $this->resolveDateRange($datePreset, $dateFrom, $dateTo);
+
+        $leadIds = $this->scopedLeadQuery($request, $user, $start, $end)->pluck('id');
+
+        $callsBase = CallLog::where('agent_id', $agent->id)->whereIn('lead_id', $leadIds);
+        if ($start && $end) {
+            $callsBase->whereBetween('call_time', [$start, $end]);
+        }
+
+        $outcomeCounts = [
+            'all'          => (clone $callsBase)->count(),
+            'connected'    => (clone $callsBase)->where('outcome', 'connected')->count(),
+            'not_answered' => (clone $callsBase)->where('outcome', 'not_answered')->count(),
+            'busy'         => (clone $callsBase)->where('outcome', 'busy')->count(),
+            'wrong_number' => (clone $callsBase)->where('outcome', 'wrong_number')->count(),
+        ];
+        $totalDuration = (clone $callsBase)->sum('duration_seconds');
+
+        $outcome = $request->input('outcome');
+        $calls = (clone $callsBase)
+            ->with('lead')
+            ->when(array_key_exists((string) $outcome, $outcomeCounts) && $outcome !== 'all',
+                fn ($q) => $q->where('outcome', $outcome))
+            ->orderByDesc('call_time')
+            ->paginate(25)
+            ->withQueryString();
+
+        $agent->load('manager');
+
+        return view('dashboard.agent-calls', compact(
+            'agent', 'calls', 'outcomeCounts', 'outcome', 'totalDuration', 'datePreset', 'dateFrom', 'dateTo'
+        ));
     }
 }

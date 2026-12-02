@@ -19,7 +19,7 @@ class SettingsController extends Controller
     public function index(): View
     {
         $settings = [
-            'company_name' => CrmSetting::getValue('company_name', 'TPD Properties'),
+            'company_name' => CrmSetting::getValue('company_name', 'Rainbow Properties'),
             'currency' => CrmSetting::getValue('currency', 'AED'),
             'manager_team_only' => CrmSetting::getBool('manager_team_only', true),
             'duplicate_phone_rule' => CrmSetting::getValue('duplicate_phone_rule', 'flag'),

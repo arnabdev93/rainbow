@@ -1,5 +1,5 @@
 <p>Hello {{ $user->name }},</p>
-<p>Your <strong>TPD CRM</strong> account has been created.</p>
+<p>Your <strong>Rainbow Properties CRM</strong> account has been created.</p>
 <ul>
     <li><strong>User ID:</strong> {{ $user->user_code }}</li>
     <li><strong>Role:</strong> {{ $user->roleLabel() }}</li>

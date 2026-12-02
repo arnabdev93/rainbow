@@ -1,0 +1,837 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Rainbow Properties CRM — Agent Mobile App API",
+    "version": "1.0.0",
+    "description": "REST/JSON API for Component B (Agent Mobile App — Android & iOS) of the Rainbow Properties Real Estate CRM platform, aligned with SRS v1.1 (Sections 4, 5, 6, 7 & 8).\n\n### Authentication\n1. Call `POST /api/v1/agent/auth/login` with an Agent's email and password.\n2. Copy `data.access_token` from the response.\n3. Click **Authorize** above and enter the token (Swagger automatically prefixes `Bearer `).\n\n### Key Security & Scoping Rules\n- Restricted exclusively to users with role `agent`.\n- Blocked agents are immediately signed out on their next request (`403 ACCOUNT_BLOCKED`) and all tokens + FCM push tokens are revoked (`APP-FR-3`, `AGT-FR-12`).\n- Agents can only access leads, calls, follow-ups, and site visits assigned to themselves (`APP-FR-6`, `ASG-FR-6`).\n- Status changes and site visit updates automatically append immutable timeline logs and trigger Meta CAPI events for Meta-sourced leads."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Local Development Server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "1. Authentication & Profile",
+      "description": "Agent login, sign-out, profile details, password change, and FCM push token management (APP-FR-1, APP-FR-3, APP-FR-5, APP-FR-14)."
+    },
+    {
+      "name": "2. Reference Metadata",
+      "description": "Dynamic CRM statuses, sources, projects, call outcomes, and site-visit statuses so admin changes sync without an app release (CFG-FR-11)."
+    },
+    {
+      "name": "3. My Leads",
+      "description": "Assigned leads list with search & filters, full lead details with timeline, status updates, and notes (APP-FR-6 to APP-FR-11)."
+    },
+    {
+      "name": "4. Calling & Post-Call Workflow",
+      "description": "Tap-to-call tracking, atomic post-call Save Update, Pending Updates queue, and call history (APP-FR-16 to APP-FR-22, CALL-FR-1 to CALL-FR-6)."
+    },
+    {
+      "name": "5. Follow-Up Reminders",
+      "description": "Today, Overdue, and Open follow-ups; schedule, reschedule, and mark done (APP-FR-23, REM-FR-1 to REM-FR-5)."
+    },
+    {
+      "name": "6. Site Visits",
+      "description": "Upcoming and past site visits; schedule, reschedule, complete, miss, or cancel with automatic lead status & CAPI sync (APP-FR-24, SV-FR-1 to SV-FR-5)."
+    },
+    {
+      "name": "7. My Performance",
+      "description": "Agent KPIs for a selected period: calls logged, connected calls, follow-ups done/overdue, leads contacted, and booked conversions (APP-FR-25)."
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Sanctum",
+        "description": "Enter the Laravel Sanctum `access_token` returned by `POST /api/v1/agent/auth/login`."
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "message": { "type": "string", "example": "Unauthenticated. Please provide a valid Bearer token." },
+          "code": { "type": "string", "nullable": true, "example": "ACCOUNT_BLOCKED" }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string", "example": "The outcome field is required." },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      },
+      "PaginationMeta": {
+        "type": "object",
+        "properties": {
+          "current_page": { "type": "integer", "example": 1 },
+          "last_page": { "type": "integer", "example": 3 },
+          "per_page": { "type": "integer", "example": 20 },
+          "total": { "type": "integer", "example": 54 }
+        }
+      },
+      "AgentProfile": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 4 },
+          "user_code": { "type": "string", "example": "AGT-0001" },
+          "name": { "type": "string", "example": "Khalid Rahman" },
+          "phone": { "type": "string", "example": "+971521001001" },
+          "email": { "type": "string", "format": "email", "example": "khalid.agent@tpdcrm.com" },
+          "role": { "type": "string", "example": "agent" },
+          "status": { "type": "string", "enum": ["active", "blocked"], "example": "active" },
+          "avatar_url": { "type": "string", "nullable": true, "example": null },
+          "must_change_password": { "type": "boolean", "example": false },
+          "has_push_token": { "type": "boolean", "example": true },
+          "manager": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "integer", "example": 2 },
+              "user_code": { "type": "string", "example": "MGR-0001" },
+              "name": { "type": "string", "example": "Omar Al-Mansoori" },
+              "phone": { "type": "string", "example": "+971501112201" },
+              "email": { "type": "string", "example": "omar.manager@tpdcrm.com" }
+            }
+          },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "LeadStatusRef": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "code": { "type": "string", "example": "NEW" },
+          "name": { "type": "string", "example": "NEW" },
+          "type": { "type": "string", "enum": ["open", "won", "lost"], "example": "open" },
+          "color": { "type": "string", "example": "#206bc4" }
+        }
+      },
+      "LeadSummary": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "lead_code": { "type": "string", "example": "TPD-00001" },
+          "client_name": { "type": "string", "example": "Ahmed Al-Farsi" },
+          "phone": { "type": "string", "example": "+971504451201" },
+          "tel_uri": { "type": "string", "example": "tel:+971504451201" },
+          "source_name": { "type": "string", "example": "Meta" },
+          "budget": { "type": "number", "nullable": true, "example": 2450000 },
+          "budget_text": { "type": "string", "nullable": true, "example": null },
+          "formatted_budget": { "type": "string", "example": "AED 2,450,000" },
+          "preferred_location": { "type": "string", "nullable": true, "example": "Dubai Marina" },
+          "property_type": { "type": "string", "nullable": true, "example": "Apartment" },
+          "project": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "integer", "example": 1 },
+              "name": { "type": "string", "example": "TPD Marina Residences" },
+              "location": { "type": "string", "nullable": true, "example": "Dubai Marina" }
+            }
+          },
+          "status": { "$ref": "#/components/schemas/LeadStatusRef" },
+          "pending_call_update": { "type": "boolean", "example": false },
+          "pending_call_at": { "type": "string", "format": "date-time", "nullable": true },
+          "next_follow_up": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "integer", "example": 1 },
+              "due_at": { "type": "string", "format": "date-time" },
+              "is_overdue": { "type": "boolean", "example": false },
+              "note": { "type": "string", "nullable": true, "example": "Share updated Marina 2BR availability sheet" }
+            }
+          },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CallLogItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 10 },
+          "outcome": { "type": "string", "enum": ["connected", "not_answered", "busy", "wrong_number"], "example": "connected" },
+          "outcome_label": { "type": "string", "example": "Connected" },
+          "call_time": { "type": "string", "format": "date-time" },
+          "logged_at": { "type": "string", "format": "date-time" },
+          "duration_seconds": { "type": "integer", "nullable": true, "example": 180 },
+          "note": { "type": "string", "nullable": true, "example": "Interested in 2BR waterfront unit." },
+          "provider": { "type": "string", "example": "phone" }
+        }
+      },
+      "FollowUpItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "lead": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "integer", "example": 1 },
+              "lead_code": { "type": "string", "example": "TPD-00001" },
+              "client_name": { "type": "string", "example": "Ahmed Al-Farsi" },
+              "phone": { "type": "string", "example": "+971504451201" },
+              "status": { "type": "string", "example": "QUALIFIED" }
+            }
+          },
+          "due_at": { "type": "string", "format": "date-time" },
+          "status": { "type": "string", "enum": ["open", "done", "rescheduled"], "example": "open" },
+          "is_overdue": { "type": "boolean", "example": false },
+          "note": { "type": "string", "nullable": true },
+          "completed_at": { "type": "string", "format": "date-time", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "SiteVisitItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "lead": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "integer", "example": 1 },
+              "lead_code": { "type": "string", "example": "TPD-00001" },
+              "client_name": { "type": "string", "example": "Ahmed Al-Farsi" },
+              "phone": { "type": "string", "example": "+971504451201" },
+              "status": { "type": "string", "example": "SITE VISIT SCHEDULED" }
+            }
+          },
+          "project": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": { "type": "integer", "example": 1 },
+              "name": { "type": "string", "example": "TPD Marina Residences" },
+              "location": { "type": "string", "nullable": true, "example": "Dubai Marina" }
+            }
+          },
+          "scheduled_at": { "type": "string", "format": "date-time" },
+          "status": { "type": "string", "enum": ["scheduled", "done", "missed", "canceled"], "example": "scheduled" },
+          "notes": { "type": "string", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/agent/auth/login": {
+      "post": {
+        "tags": ["1. Authentication & Profile"],
+        "summary": "Agent Login (APP-FR-1)",
+        "description": "Authenticates an active Agent with email and password and issues a Bearer token. Optionally registers the device's Firebase (FCM) push token on login.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email", "example": "khalid.agent@tpdcrm.com" },
+                  "password": { "type": "string", "example": "Agent@123" },
+                  "device_name": { "type": "string", "example": "iPhone 16 Pro" },
+                  "device_platform": { "type": "string", "enum": ["android", "ios", "web"], "example": "ios" },
+                  "device_push_token": { "type": "string", "example": "fcm_token_sample_xyz123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "message": { "type": "string", "example": "Login successful." },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "token_type": { "type": "string", "example": "Bearer" },
+                        "access_token": { "type": "string", "example": "1|aBcDeFgHiJkLmNoPqRsTuVwXyZ..." },
+                        "expires_at": { "type": "string", "format": "date-time" },
+                        "agent": { "$ref": "#/components/schemas/AgentProfile" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Invalid email or password", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "description": "Blocked account or non-agent user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "422": { "description": "Validation error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ValidationError" } } } }
+        }
+      }
+    },
+    "/api/v1/agent/auth/logout": {
+      "post": {
+        "tags": ["1. Authentication & Profile"],
+        "summary": "Agent Sign-Out (APP-FR-3)",
+        "description": "Revokes the current Bearer token and optionally clears the device's FCM push token.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clear_push_token": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Signed out successfully" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/api/v1/agent/profile": {
+      "get": {
+        "tags": ["1. Authentication & Profile"],
+        "summary": "Get Agent Profile (APP-FR-5)",
+        "description": "Returns the authenticated agent's profile including name, phone, email, avatar URL, status, and assigned manager details.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Agent profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": { "$ref": "#/components/schemas/AgentProfile" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthenticated" },
+          "403": { "description": "Blocked account" }
+        }
+      }
+    },
+    "/api/v1/agent/profile/password": {
+      "put": {
+        "tags": ["1. Authentication & Profile"],
+        "summary": "Change Password (APP-FR-5 / AUTH-FR-10)",
+        "description": "Changes the agent's login password and clears `must_change_password`.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["current_password", "password", "password_confirmation"],
+                "properties": {
+                  "current_password": { "type": "string", "example": "Agent@123" },
+                  "password": { "type": "string", "minLength": 8, "example": "NewSecure@2026" },
+                  "password_confirmation": { "type": "string", "example": "NewSecure@2026" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Password updated successfully" },
+          "422": { "description": "Validation error or wrong current password" }
+        }
+      }
+    },
+    "/api/v1/agent/profile/device-token": {
+      "put": {
+        "tags": ["1. Authentication & Profile"],
+        "summary": "Register / Update FCM Push Token (APP-FR-14)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["device_push_token"],
+                "properties": {
+                  "device_push_token": { "type": "string", "example": "fcm_device_token_abc123" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Device push token registered" }
+        }
+      },
+      "delete": {
+        "tags": ["1. Authentication & Profile"],
+        "summary": "Clear FCM Push Token",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Device push token cleared" }
+        }
+      }
+    },
+    "/api/v1/agent/meta": {
+      "get": {
+        "tags": ["2. Reference Metadata"],
+        "summary": "Get Dynamic CRM Reference Data (CFG-FR-11)",
+        "description": "Returns active lead statuses (in admin-configured order), active lead sources, active projects, call outcomes, site visit statuses, and property types. Call on app launch/refresh so newly created CRM statuses appear without an app release.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Reference metadata payload" }
+        }
+      }
+    },
+    "/api/v1/agent/leads": {
+      "get": {
+        "tags": ["3. My Leads"],
+        "summary": "List My Assigned Leads (APP-FR-6 / APP-FR-7)",
+        "description": "Returns a paginated list of leads assigned to the signed-in agent, with search and filters.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string" }, "description": "Search by client name, phone, or lead code" },
+          { "name": "status_id", "in": "query", "schema": { "type": "integer" }, "description": "Filter by lead status ID" },
+          { "name": "status", "in": "query", "schema": { "type": "string" }, "description": "Filter by lead status code (e.g. NEW, QUALIFIED)" },
+          { "name": "source_id", "in": "query", "schema": { "type": "integer" }, "description": "Filter by lead source ID" },
+          { "name": "source", "in": "query", "schema": { "type": "string" }, "description": "Filter by source name (e.g. Meta, Referral)" },
+          { "name": "project_id", "in": "query", "schema": { "type": "integer" }, "description": "Filter by project ID" },
+          { "name": "date", "in": "query", "schema": { "type": "string" }, "description": "`today`, `past`, or `YYYY-MM-DD`" },
+          { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "follow_up_due", "in": "query", "schema": { "type": "string", "enum": ["today", "overdue", "any"] } },
+          { "name": "pending_update", "in": "query", "schema": { "type": "boolean" }, "description": "Filter leads awaiting post-call update" },
+          { "name": "sort_by", "in": "query", "schema": { "type": "string", "enum": ["updated_at", "created_at", "client_name"], "default": "updated_at" } },
+          { "name": "sort_dir", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"], "default": "desc" } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20, "maximum": 100 } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated leads list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/LeadSummary" } },
+                    "meta": { "$ref": "#/components/schemas/PaginationMeta" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}": {
+      "get": {
+        "tags": ["3. My Leads"],
+        "summary": "Get Lead Details & Full Timeline (APP-FR-8)",
+        "description": "Returns full contact details, requirement, Meta campaign/form answers, notes, call history, follow-ups, site visits, and immutable chronological timeline.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "Lead ID" }
+        ],
+        "responses": {
+          "200": { "description": "Full lead details" },
+          "403": { "description": "Lead is not assigned to this agent" },
+          "404": { "description": "Lead not found" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/status": {
+      "patch": {
+        "tags": ["3. My Leads"],
+        "summary": "Update Lead Status (APP-FR-9)",
+        "description": "Changes the lead's status, appends an immutable Lead Log entry, and automatically sends a Meta CAPI event if the lead is Meta-sourced and the status is mapped.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["lead_status_id"],
+                "properties": {
+                  "lead_status_id": { "type": "integer", "example": 5 },
+                  "note": { "type": "string", "example": "Verified AED 3M budget and ready to view this weekend." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Status updated" },
+          "403": { "description": "Forbidden" },
+          "422": { "description": "Invalid or inactive status" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/notes": {
+      "post": {
+        "tags": ["3. My Leads"],
+        "summary": "Add Note to Lead (APP-FR-9)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["body"],
+                "properties": {
+                  "body": { "type": "string", "example": "Client prefers high-floor 2BR with sea view." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Note created and appended to timeline" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/tap-to-call": {
+      "post": {
+        "tags": ["4. Calling & Post-Call Workflow"],
+        "summary": "Record Tap-to-Call Initiation (APP-FR-16 / APP-FR-20)",
+        "description": "Called when the agent taps Call to launch the phone dialer. Marks `pending_call_update = true` so if the agent skips the post-call sheet, the lead automatically appears in Pending Updates.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Dialer URI returned and lead flagged for post-call update" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/skip-post-call": {
+      "post": {
+        "tags": ["4. Calling & Post-Call Workflow"],
+        "summary": "Skip Post-Call Prompt (APP-FR-20 / UC-8)",
+        "description": "Marks the lead as pending post-call update so it appears in the agent's Pending Updates list and CRM analytics.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Lead added to Pending updates" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/post-call": {
+      "post": {
+        "tags": ["4. Calling & Post-Call Workflow"],
+        "summary": "Atomic Post-Call Save Update (APP-FR-18 / APP-FR-19 / APP-FR-22)",
+        "description": "Saves the call log (`outcome` mandatory), optional status change, optional note, optional callback reminder (follow-up), and optional site visit in a single atomic transaction. Automatically clears `pending_call_update` and sets `first_response_at` on the lead's first call.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": { "type": "string", "enum": ["connected", "not_answered", "busy", "wrong_number"], "example": "connected" },
+                  "call_time": { "type": "string", "format": "date-time", "nullable": true },
+                  "duration_seconds": { "type": "integer", "nullable": true, "example": 210 },
+                  "call_note": { "type": "string", "nullable": true, "example": "Spoke with buyer; keen on Dubai Marina." },
+                  "lead_status_id": { "type": "integer", "nullable": true, "example": 5 },
+                  "note": { "type": "string", "nullable": true, "example": "Sending brochure on email." },
+                  "follow_up": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "due_at": { "type": "string", "format": "date-time", "example": "2026-11-28T11:00:00Z" },
+                      "note": { "type": "string", "example": "Confirm viewing time" }
+                    }
+                  },
+                  "site_visit": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "scheduled_at": { "type": "string", "format": "date-time", "example": "2026-11-29T15:00:00Z" },
+                      "project_id": { "type": "integer", "example": 1 },
+                      "notes": { "type": "string", "example": "Meet at Marina Sales Gallery" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Post-call update saved atomically" },
+          "422": { "description": "Validation error" }
+        }
+      }
+    },
+    "/api/v1/agent/pending-updates": {
+      "get": {
+        "tags": ["4. Calling & Post-Call Workflow"],
+        "summary": "List Pending Post-Call Updates (APP-FR-20)",
+        "description": "Returns all assigned leads where the agent skipped or has not yet completed the post-call update prompt.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Pending updates list and total count" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/calls": {
+      "get": {
+        "tags": ["4. Calling & Post-Call Workflow"],
+        "summary": "Get Call History for a Lead (APP-FR-21)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "List of calls for the lead" }
+        }
+      },
+      "post": {
+        "tags": ["4. Calling & Post-Call Workflow"],
+        "summary": "Log Call Manually (CALL-FR-2 / CALL-FR-5)",
+        "description": "Logs a call outcome with optional past `call_time` (stored separately from `logged_at`), duration, and note.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["outcome"],
+                "properties": {
+                  "outcome": { "type": "string", "enum": ["connected", "not_answered", "busy", "wrong_number"], "example": "not_answered" },
+                  "call_time": { "type": "string", "format": "date-time", "nullable": true },
+                  "duration_seconds": { "type": "integer", "nullable": true, "example": 0 },
+                  "note": { "type": "string", "nullable": true, "example": "No answer, will retry tomorrow." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Call logged" }
+        }
+      }
+    },
+    "/api/v1/agent/calls": {
+      "get": {
+        "tags": ["4. Calling & Post-Call Workflow"],
+        "summary": "List All My Call History",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "outcome", "in": "query", "schema": { "type": "string", "enum": ["connected", "not_answered", "busy", "wrong_number"] } },
+          { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated call history" }
+        }
+      }
+    },
+    "/api/v1/agent/follow-ups": {
+      "get": {
+        "tags": ["5. Follow-Up Reminders"],
+        "summary": "List Follow-Ups (Today / Overdue / Open / Done) (APP-FR-23)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "filter", "in": "query", "schema": { "type": "string", "enum": ["today", "overdue", "open", "done", "all"], "default": "open" } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Follow-ups list with today/overdue/open counts" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/follow-ups": {
+      "post": {
+        "tags": ["5. Follow-Up Reminders"],
+        "summary": "Schedule Follow-Up Reminder (REM-FR-1 / APP-FR-9)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["due_at"],
+                "properties": {
+                  "due_at": { "type": "string", "format": "date-time", "example": "2026-11-28T10:30:00Z" },
+                  "note": { "type": "string", "example": "Follow up on mortgage pre-approval" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Follow-up scheduled" }
+        }
+      }
+    },
+    "/api/v1/agent/follow-ups/{followUp}": {
+      "patch": {
+        "tags": ["5. Follow-Up Reminders"],
+        "summary": "Mark Follow-Up Done or Reschedule (APP-FR-23 / REM-FR-5)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "followUp", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["action"],
+                "properties": {
+                  "action": { "type": "string", "enum": ["done", "reschedule"], "example": "done" },
+                  "due_at": { "type": "string", "format": "date-time", "description": "Required when action is `reschedule`" },
+                  "note": { "type": "string", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Follow-up updated" }
+        }
+      }
+    },
+    "/api/v1/agent/site-visits": {
+      "get": {
+        "tags": ["6. Site Visits"],
+        "summary": "List Site Visits (APP-FR-24 / SV-FR-5)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["scheduled", "done", "missed", "canceled"] } },
+          { "name": "scope", "in": "query", "schema": { "type": "string", "enum": ["upcoming", "past"] } },
+          { "name": "project_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated site visits" }
+        }
+      }
+    },
+    "/api/v1/agent/leads/{lead}/site-visits": {
+      "post": {
+        "tags": ["6. Site Visits"],
+        "summary": "Schedule Site Visit (SV-FR-1 / SV-FR-2)",
+        "description": "Schedules a site visit and automatically updates the lead status to `SITE VISIT SCHEDULED`.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["scheduled_at"],
+                "properties": {
+                  "scheduled_at": { "type": "string", "format": "date-time", "example": "2026-11-30T14:00:00Z" },
+                  "project_id": { "type": "integer", "nullable": true, "example": 1 },
+                  "notes": { "type": "string", "nullable": true, "example": "Client bringing spouse to tour 2BR show apartment." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Site visit scheduled" }
+        }
+      }
+    },
+    "/api/v1/agent/site-visits/{siteVisit}": {
+      "patch": {
+        "tags": ["6. Site Visits"],
+        "summary": "Update Site Visit (Complete / Reschedule / Miss / Cancel) (APP-FR-24 / SV-FR-2)",
+        "description": "Updates site visit status and automatically syncs lead status (`SITE VISIT DONE` triggers Meta CAPI `Site Visit` event; `SITE VISIT CANCELED`; `SITE VISIT SCHEDULED` on reschedule).",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "siteVisit", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": { "type": "string", "enum": ["scheduled", "done", "missed", "canceled"], "example": "done" },
+                  "scheduled_at": { "type": "string", "format": "date-time", "nullable": true, "description": "Provide when rescheduling" },
+                  "project_id": { "type": "integer", "nullable": true },
+                  "notes": { "type": "string", "nullable": true, "example": "Client liked unit 1402; preparing offer." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Site visit updated" }
+        }
+      }
+    },
+    "/api/v1/agent/performance": {
+      "get": {
+        "tags": ["7. My Performance"],
+        "summary": "Get My Performance Metrics (APP-FR-25)",
+        "description": "Returns calls logged, connected calls, call outcome split, follow-ups done/overdue/due today, leads assigned/contacted, booked conversions, site visits, pending call updates, and lead status breakdown.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "period", "in": "query", "schema": { "type": "string", "enum": ["today", "week", "month", "all", "custom"], "default": "today" } },
+          { "name": "date_from", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "Used when period=custom" },
+          { "name": "date_to", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "Used when period=custom" }
+        ],
+        "responses": {
+          "200": { "description": "Agent performance metrics" }
+        }
+      }
+    }
+  }
+}

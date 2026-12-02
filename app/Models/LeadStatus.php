@@ -17,14 +17,14 @@ class LeadStatus extends Model
         'new_leads' => 'New Leads',
         'contacted' => 'Contacted',
         'follow_up' => 'Follow-up',
-        'site_visit' => 'Site Visit',
+        'meeting' => 'Meeting',
         'booked' => 'Booked',
     ];
 
     public const CAPI_EVENTS = [
         'Lead' => 'Lead',
         'Qualified Lead' => 'Qualified Lead',
-        'Site Visit' => 'Site Visit',
+        'Meeting' => 'Meeting',
         'Booked' => 'Booked',
     ];
 

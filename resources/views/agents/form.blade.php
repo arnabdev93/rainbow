@@ -37,6 +37,14 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="col-md-12">
+                    <label class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="panel_access" value="1" id="panelAccessToggle"
+                            {{ old('panel_access', $agent->panel_access) ? 'checked' : '' }}>
+                        <span class="form-check-label fw-semibold">Give admin panel access</span>
+                    </label>
+                    <div class="form-hint">When enabled, the backend auto-generates a password and emails it to the agent.</div>
+                </div>
                 <div class="col-md-6">
                     <label class="form-label">Profile Image (JPG/PNG, max 2 MB)</label>
                     <input type="file" name="avatar" class="form-control" accept="image/jpeg,image/png">

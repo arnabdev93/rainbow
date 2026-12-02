@@ -45,6 +45,8 @@ class Lead extends Model
         'assigned_at',
         'first_response_at',
         'is_duplicate_flagged',
+        'pending_call_update',
+        'pending_call_at',
         'created_by',
     ];
 
@@ -57,6 +59,8 @@ class Lead extends Model
             'assigned_at' => 'datetime',
             'first_response_at' => 'datetime',
             'is_duplicate_flagged' => 'boolean',
+            'pending_call_update' => 'boolean',
+            'pending_call_at' => 'datetime',
         ];
     }
 

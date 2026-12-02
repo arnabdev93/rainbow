@@ -85,12 +85,14 @@ class AgentController extends Controller
             'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'manager_id' => ['required', Rule::exists('users', 'id')->where('role', User::ROLE_MANAGER)],
+            'panel_access' => ['nullable', 'boolean'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
         ]);
 
         $managerId = $user->isManager() ? $user->id : $validated['manager_id'];
         $plainPassword = Str::password(10, true, true, false);
         $avatarPath = $request->hasFile('avatar') ? $request->file('avatar')->store('avatars', 'public') : null;
+        $panelAccess = $request->boolean('panel_access');
 
         $agent = User::create([
             'user_code' => User::generateCode(User::ROLE_AGENT),
@@ -98,6 +100,7 @@ class AgentController extends Controller
             'phone' => $validated['phone'],
             'email' => $validated['email'],
             'role' => User::ROLE_AGENT,
+            'panel_access' => $panelAccess,
             'manager_id' => $managerId,
             'panel_access' => true,
             'status' => User::STATUS_ACTIVE,
@@ -147,13 +150,18 @@ class AgentController extends Controller
             'phone' => ['required', 'string', 'max:30', Rule::unique('users', 'phone')->ignore($agent->id)],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($agent->id)],
             'manager_id' => ['required', Rule::exists('users', 'id')->where('role', User::ROLE_MANAGER)],
+            'panel_access' => ['nullable', 'boolean'],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
         ]);
+
+        $wasPanelEnabled = $agent->panel_access;
+        $panelAccess = $request->boolean('panel_access');
 
         $old = [
             'name' => $agent->name,
             'phone' => $agent->phone,
             'email' => $agent->email,
+            'panel_access' => $wasPanelEnabled,
             'manager_id' => $agent->manager_id,
         ];
 
@@ -161,6 +169,7 @@ class AgentController extends Controller
             'name' => $validated['name'],
             'phone' => $validated['phone'],
             'email' => $validated['email'],
+            'panel_access' => $panelAccess,
             'manager_id' => $user->isManager() ? $user->id : $validated['manager_id'],
         ];
 
@@ -192,6 +201,8 @@ class AgentController extends Controller
 
         if ($newStatus === User::STATUS_BLOCKED) {
             DB::table('sessions')->where('user_id', $agent->id)->delete();
+            $agent->revokeAllApiTokens();
+            $agent->update(['device_push_token' => null]);
 
             $reassignToId = $request->input('reassign_agent_id');
             if ($reassignToId && (int) $reassignToId !== $agent->id) {

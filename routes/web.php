@@ -15,6 +15,9 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 
+// Swagger UI convenience alias
+Route::redirect('/api-docs', '/api/docs');
+
 // Meta Lead Ads Webhook Endpoint (GET verification + POST incoming leads)
 Route::get('/webhooks/meta-leads', [MetaWebhookController::class, 'verify'])->name('webhooks.meta.verify');
 Route::post('/webhooks/meta-leads', [MetaWebhookController::class, 'handle'])->name('webhooks.meta.handle');
@@ -34,7 +37,7 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
 
     // Dashboard
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-
+    Route::get('/dashboard/agents/{agent}/calls', [DashboardController::class, 'agentCalls'])->name('dashboard.agent-calls');
     // Managers (Super Admin or Manager with manage_managers)
     Route::middleware('perm:manage_managers')->prefix('managers')->name('managers.')->group(function () {
         Route::get('/', [ManagerController::class, 'index'])->name('index');
@@ -136,10 +139,10 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
         Route::post('/meta/capi/{capiEventLog}/retry', [MetaWebhookController::class, 'retryCapi'])->name('meta.capi.retry');
 
         // Lead Status Management (CFG-FR-7 to CFG-FR-19)
-        Route::get('/statuses', [LeadStatusController::class, 'index'])->name('statuses.index');
-        Route::post('/statuses', [LeadStatusController::class, 'store'])->name('statuses.store');
-        Route::put('/statuses/{leadStatus}', [LeadStatusController::class, 'update'])->name('statuses.update');
-        Route::post('/statuses/{leadStatus}/toggle', [LeadStatusController::class, 'toggleActive'])->name('statuses.toggle');
-        Route::post('/statuses/reorder', [LeadStatusController::class, 'reorder'])->name('statuses.reorder');
+        // Route::get('/statuses', [LeadStatusController::class, 'index'])->name('statuses.index');
+        // Route::post('/statuses', [LeadStatusController::class, 'store'])->name('statuses.store');
+        // Route::put('/statuses/{leadStatus}', [LeadStatusController::class, 'update'])->name('statuses.update');
+        // Route::post('/statuses/{leadStatus}/toggle', [LeadStatusController::class, 'toggleActive'])->name('statuses.toggle');
+        // Route::post('/statuses/reorder', [LeadStatusController::class, 'reorder'])->name('statuses.reorder');
     });
 });

@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'admin@tpdcrm.com'],
             [
                 'user_code' => 'ADM-0001',
-                'name' => 'TPD Super Admin',
+                'name' => 'Rainbow Properties Super Admin',
                 'phone' => '+971500000001',
                 'role' => User::ROLE_SUPER_ADMIN,
                 'panel_access' => true,
@@ -161,7 +161,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // 5. Default Settings
-        CrmSetting::setValue('company_name', 'TPD Properties', 'general');
+        CrmSetting::setValue('company_name', 'Rainbow Properties', 'general');
         CrmSetting::setValue('currency', 'AED', 'general');
         CrmSetting::setValue('manager_team_only', '1', 'general');
         CrmSetting::setValue('duplicate_phone_rule', 'flag', 'general');

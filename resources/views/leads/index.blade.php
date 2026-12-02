@@ -173,7 +173,11 @@
 @else
     <!-- List View with Bulk Actions (LEAD-FR-1 & LEAD-FR-28) -->
     @if(!auth()->user()->isAgent())
-        <form method="POST" action="{{ route('leads.bulk-action') }}" id="bulkForm">
+        {{-- <form method="POST" action="{{ route('leads.bulk-action') }}" id="bulkForm"> --}}
+        <form method="POST" action="{{ route('leads.bulk-action') }}" id="bulkForm"
+          data-confirm="Apply this bulk action to all selected leads?"
+          data-confirm-title="Apply bulk action?"
+          data-confirm-ok="Yes, Apply">
             @csrf
             <div class="card mb-2 bg-light border-dashed" id="bulkBar" style="display:none;">
                 <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
@@ -197,7 +201,8 @@
                         @endforeach
                     </select>
                     <input type="text" name="tag" id="bulkTag" class="form-control form-control-sm w-auto d-none" placeholder="Tag name...">
-                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Apply bulk action to selected leads?')">Apply</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+                    {{-- <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Apply bulk action to selected leads?')">Apply</button> --}}
                 </div>
             </div>
     @endif
@@ -362,6 +367,36 @@ if (actionSelect) {
         document.getElementById('bulkTag').classList.toggle('d-none', actionSelect.value !== 'add_tag');
     });
 }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/notiflix@3.2.7/dist/notiflix-aio-3.2.7.min.js"></script>
+<script>
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+
+    e.preventDefault();
+    Notiflix.Confirm.show(
+        form.dataset.confirmTitle || 'Are you sure?',
+        form.dataset.confirm || '',
+        form.dataset.confirmOk || 'Yes',
+        'Cancel',
+        function () {                       // OK clicked
+            form.dataset.confirmed = '1';
+            form.submit();
+        },
+        function () {},                     // Cancel clicked
+        {
+            width: '340px',
+            borderRadius: '12px',
+            titleColor: form.dataset.confirmColor || '#B78E2D',
+            okButtonBackground: form.dataset.confirmColor || '#B78E2D',
+            cancelButtonBackground: '#e9ecef',
+            cancelButtonColor: '#333',
+            backgroundColor: '#ffffff',
+            messageColor: '#555',
+        }
+    );
+});
 </script>
 @endif
 @endpush

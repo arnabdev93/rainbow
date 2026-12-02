@@ -47,7 +47,7 @@ class LeadImportController extends Controller
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
             $writer->save('php://output');
-        }, 'tpd_leads_import_template.xlsx', [
+        }, 'rainbow_properties_leads_import_template.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }

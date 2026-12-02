@@ -34,7 +34,7 @@ class TpdCrmTest extends TestCase
             'password' => 'Admin@123',
         ])->assertRedirect('/');
 
-        $this->actingAs($admin)->get('/')->assertOk()->assertSee('TPD CRM');
+        $this->actingAs($admin)->get('/')->assertOk()->assertSee('Rainbow Properties');
         $this->actingAs($admin)->get('/leads')->assertOk();
         $this->actingAs($admin)->get('/leads?view=board')->assertOk();
         $this->actingAs($admin)->get('/leads/create')->assertOk();

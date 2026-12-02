@@ -151,7 +151,7 @@ class ReportController extends Controller
             $sRow++;
         }
 
-        $filename = 'tpd_crm_report_' . now()->format('Ymd_His') . '.xlsx';
+        $filename = 'rainbow_properties_crm_report_' . now()->format('Ymd_His') . '.xlsx';
 
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);

@@ -3,22 +3,52 @@
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-    <title>Sign In — TPD CRM</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/rainbow-logo.png') }}">
+    <title>Sign In — Rainbow Properties CRM</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta21/dist/css/tabler.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+    <style>
+        :root {
+            --rp-gold: #B78E2D;
+            --rp-gold-dark: #9A7420;
+            --tblr-primary: #B78E2D;
+            --tblr-primary-rgb: 183, 142, 45;
+            --tblr-link-color: #9A7420;
+        }
+        body {
+            background: radial-gradient(circle at top, #FFFDF8 0%, #F5EFE2 100%) !important;
+        }
+        .login-card {
+            border-top: 4px solid var(--rp-gold);
+        }
+        .btn-primary {
+            --tblr-btn-bg: var(--rp-gold);
+            --tblr-btn-border-color: var(--rp-gold);
+            --tblr-btn-hover-bg: var(--rp-gold-dark);
+            --tblr-btn-hover-border-color: var(--rp-gold-dark);
+            --tblr-btn-active-bg: #846218;
+            --tblr-btn-active-border-color: #846218;
+            --tblr-btn-color: #ffffff;
+        }
+        .form-control:focus {
+            border-color: var(--rp-gold);
+            box-shadow: 0 0 0 0.25rem rgba(183, 142, 45, 0.20);
+        }
+        .form-check-input:checked {
+            background-color: var(--rp-gold);
+            border-color: var(--rp-gold);
+        }
+    </style>
 </head>
-<body class="d-flex flex-column bg-light">
+<body class="d-flex flex-column">
 <div class="page page-center">
     <div class="container container-tight py-4">
         <div class="text-center mb-4">
-            <div class="d-inline-flex align-items-center gap-2">
-                <span class="avatar avatar-md bg-primary text-white rounded fw-bold">TPD</span>
-                <span class="h2 mb-0 fw-bold">TPD Property CRM</span>
-            </div>
-            <div class="text-secondary mt-1">Meta Lead Generation & Ad Optimization Platform</div>
+            <img src="{{ asset('images/rainbow-logo.png') }}" alt="Rainbow Properties" style="height: 60px; width: auto; max-width: 100%; object-fit: contain;">
+            <div class="text-secondary mt-2">Real Estate CRM & Meta Lead Optimization Platform</div>
         </div>
 
-        <div class="card card-md shadow-sm">
+        <div class="card card-md shadow-sm login-card">
             <div class="card-body">
                 <h2 class="h3 text-center mb-4">Sign in to your account</h2>
 
@@ -61,7 +91,7 @@
                 </form>
             </div>
         </div>
-
+        {{--
         <div class="card mt-3 bg-white border-0 shadow-sm">
             <div class="card-body py-2 px-3 small text-secondary">
                 <div class="fw-semibold text-dark mb-1">Demo Accounts (Seeded):</div>
@@ -70,6 +100,7 @@
                 <div><strong>Agent:</strong> <code>khalid.agent@tpdcrm.com</code> / <code>Agent@123</code></div>
             </div>
         </div>
+        --}}
     </div>
 </div>
 

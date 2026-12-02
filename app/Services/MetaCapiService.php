@@ -187,7 +187,7 @@ class MetaCapiService
             'user_data' => $userData,
             'custom_data' => [
                 'event_source' => 'crm',
-                'lead_event_source' => 'TPD CRM',
+                'lead_event_source' => 'Rainbow Properties CRM',
                 'currency' => 'AED',
                 'value' => $lead->budget ? (float) $lead->budget : 0,
                 'property_type' => $lead->property_type,

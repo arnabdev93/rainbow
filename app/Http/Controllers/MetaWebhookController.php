@@ -81,10 +81,10 @@ class MetaWebhookController extends Controller
                     'field' => 'leadgen',
                     'value' => [
                         'leadgen_id' => $leadgenId,
-                        'campaign_name' => $validated['campaign_name'] ?: 'TPD Meta Live Campaign',
+                        'campaign_name' => $validated['campaign_name'] ?: 'Rainbow Properties Meta Live Campaign',
                         'adset_name' => $validated['ad_set_name'] ?: 'UAE Property Buyers',
                         'ad_name' => $validated['ad_name'] ?: 'Luxury Residences Reel',
-                        'form_name' => 'TPD Instant Property Form',
+                        'form_name' => 'Rainbow Properties Instant Property Form',
                         'field_data' => [
                             ['name' => 'full_name', 'values' => [$validated['client_name']]],
                             ['name' => 'phone_number', 'values' => [$validated['phone']]],

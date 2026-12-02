@@ -28,7 +28,7 @@
 <div class="box">
     <h3 style="margin-top:0;">{{ !empty($payload['success']) ? 'Meta Connected!' : 'Connection Notice' }}</h3>
     <p style="font-size:0.9rem; color:#64748b;">
-        {{ !empty($payload['success']) ? 'Assets fetched automatically. Returning to TPD CRM...' : ($payload['error'] ?? 'Could not connect.') }}
+        {{ !empty($payload['success']) ? 'Assets fetched automatically. Returning to Rainbow Properties CRM...' : ($payload['error'] ?? 'Could not connect.') }}
     </p>
 </div>
 <script>

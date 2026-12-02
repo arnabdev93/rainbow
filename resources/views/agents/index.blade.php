@@ -48,6 +48,7 @@
                     <th>Agent</th>
                     <th>Phone & Email</th>
                     <th>Assigned Manager</th>
+                    <th>Panel Access</th>
                     <th class="text-center">Open Leads</th>
                     <th class="text-center">Overdue Follow-ups</th>
                     <th>Status</th>
@@ -76,6 +77,13 @@
                             <div class="text-secondary">{{ $a->email }}</div>
                         </td>
                         <td>{{ $a->manager?->name ?? '—' }}</td>
+                        <td>
+                            @if($a->panel_access)
+                                <span class="badge bg-green-lt mb-1">Panel Enabled</span>
+                            @else
+                                <span class="badge bg-secondary-lt">No Panel Access</span>
+                            @endif
+                        </td>
                         <td class="text-center"><span class="badge bg-blue-lt">{{ $a->open_leads_count }}</span></td>
                         <td class="text-center">
                             <span class="badge bg-{{ $a->overdue_followups_count > 0 ? 'red' : 'secondary' }}-lt">{{ $a->overdue_followups_count }}</span>
@@ -87,12 +95,25 @@
                         <td class="text-end">
                             <div class="btn-list flex-nowrap justify-content-end">
                                 <a href="{{ route('agents.edit', $a) }}" class="btn btn-sm btn-outline-primary">EDIT</a>
+                                <form method="POST" action="{{ route('agents.toggle-block', $a) }}"
+                                      data-confirm="{{ $a->isBlocked() ? 'This agent will regain access.' : 'This agent will lose access.' }}"
+                                      data-confirm-title="{{ $a->isBlocked() ? 'Unblock' : 'Block' }} {{ $a->name }}?"
+                                      data-confirm-ok="{{ $a->isBlocked() ? 'Yes, Unblock' : 'Yes, Block' }}"
+                                      data-confirm-icon="{{ $a->isBlocked() ? 'question' : 'warning' }}"
+                                      data-confirm-color="{{ $a->isBlocked() ? '#2fb344' : '#d63939' }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm {{ $a->isBlocked() ? 'btn-outline-success' : 'btn-outline-danger' }}">
+                                        {{ $m->isBlocked() ? 'UNBLOCK' : 'BLOCK' }}
+                                    </button>
+                                </form>
+                                {{--
                                 <form method="POST" action="{{ route('agents.toggle-block', $a) }}" onsubmit="return confirm('{{ $a->isBlocked() ? 'Unblock' : 'Block' }} agent {{ $a->name }}?')">
                                     @csrf
                                     <button type="submit" class="btn btn-sm {{ $a->isBlocked() ? 'btn-outline-success' : 'btn-outline-danger' }}">
                                         {{ $a->isBlocked() ? 'UNBLOCK' : 'BLOCK' }}
                                     </button>
                                 </form>
+                                --}}
                             </div>
                         </td>
                     </tr>
@@ -107,3 +128,35 @@
     @endif
 </div>
 @endsection
+@push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/notiflix@3.2.7/dist/notiflix-aio-3.2.7.min.js"></script>
+    <script>
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+
+        e.preventDefault();
+        Notiflix.Confirm.show(
+            form.dataset.confirmTitle || 'Are you sure?',
+            form.dataset.confirm || '',
+            form.dataset.confirmOk || 'Yes',
+            'Cancel',
+            function () {                       // OK clicked
+                form.dataset.confirmed = '1';
+                form.submit();
+            },
+            function () {},                     // Cancel clicked
+            {
+                width: '340px',
+                borderRadius: '12px',
+                titleColor: form.dataset.confirmColor || '#B78E2D',
+                okButtonBackground: form.dataset.confirmColor || '#B78E2D',
+                cancelButtonBackground: '#e9ecef',
+                cancelButtonColor: '#333',
+                backgroundColor: '#ffffff',
+                messageColor: '#555',
+            }
+        );
+    });
+    </script>
+@endpush

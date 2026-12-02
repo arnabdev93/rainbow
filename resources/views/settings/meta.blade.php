@@ -91,7 +91,12 @@
                             <button type="button" class="btn btn-sm btn-outline-primary" onclick="openMetaLoginPopup()">
                                 <i class="ti ti-refresh me-1"></i> Refresh via Meta Popup
                             </button>
-                            <form method="POST" action="{{ route('settings.meta.oauth.disconnect') }}" onsubmit="return confirm('Disconnect Meta Business account?')">
+                            {{-- <form method="POST" action="{{ route('settings.meta.oauth.disconnect') }}" onsubmit="return confirm('Disconnect Meta Business account?')"> --}}
+                            <form method="POST" action="{{ route('settings.meta.oauth.disconnect') }}"
+                                  data-confirm="Meta lead sync and CAPI events will stop until you reconnect."
+                                  data-confirm-title="Disconnect Meta Business account?"
+                                  data-confirm-ok="Yes, Disconnect"
+                                  data-confirm-color="#d63939">
                                 @csrf
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Disconnect</button>
                             </form>
@@ -306,7 +311,7 @@
                         <input type="text" name="property_type" class="form-control form-control-sm" value="Villa" placeholder="Property Type">
                     </div>
                     <div class="col-12">
-                        <input type="text" name="campaign_name" class="form-control form-control-sm" value="TPD Q4 Meta Property Leads" placeholder="Campaign Name">
+                        <input type="text" name="campaign_name" class="form-control form-control-sm" value="Rainbow Properties Q4 Meta Property Leads" placeholder="Campaign Name">
                     </div>
                     <div class="col-12">
                         <button type="submit" class="btn btn-sm btn-primary w-100">
@@ -320,7 +325,7 @@
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title">Status → Meta CAPI Event Mapping</h3>
-                <div class="card-actions"><a href="{{ route('settings.statuses.index') }}" class="small">Edit Mapping</a></div>
+                {{-- <div class="card-actions"><a href="{{ route('settings.statuses.index') }}" class="small">Edit Mapping</a></div> --}}
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-vcenter card-table">
@@ -408,7 +413,7 @@
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-success py-2 small mb-3">
-                        Connected as <strong id="modalMetaUser">Meta Business User</strong>. Choose the assets you want TPD CRM to sync with:
+                        Connected as <strong id="modalMetaUser">Meta Business User</strong>. Choose the assets you want Rainbow Properties CRM to sync with:
                     </div>
 
                     <div class="mb-3">
@@ -503,6 +508,36 @@
 @endsection
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/notiflix@3.2.7/dist/notiflix-aio-3.2.7.min.js"></script>
+<script>
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+
+    e.preventDefault();
+    Notiflix.Confirm.show(
+        form.dataset.confirmTitle || 'Are you sure?',
+        form.dataset.confirm || '',
+        form.dataset.confirmOk || 'Yes',
+        'Cancel',
+        function () {                       // OK clicked
+            form.dataset.confirmed = '1';
+            form.submit();
+        },
+        function () {},                     // Cancel clicked
+        {
+            width: '340px',
+            borderRadius: '12px',
+            titleColor: form.dataset.confirmColor || '#B78E2D',
+            okButtonBackground: form.dataset.confirmColor || '#B78E2D',
+            cancelButtonBackground: '#e9ecef',
+            cancelButtonColor: '#333',
+            backgroundColor: '#ffffff',
+            messageColor: '#555',
+        }
+    );
+});
+</script>
 <script>
 function openMetaFormConfig(form) {
     document.getElementById('cfgFormName').textContent = form.name;

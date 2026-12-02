@@ -23,6 +23,7 @@
 <div class="card mb-3">
     <div class="card-body py-3">
         <form method="GET" action="{{ route('dashboard') }}" class="row g-2 align-items-end">
+            {{--
             <div class="col-md-2">
                 <label class="form-label small mb-1">Date Range</label>
                 <select name="date_preset" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -32,7 +33,18 @@
                     <option value="30days" {{ $datePreset === '30days' ? 'selected' : '' }}>Last 30 Days</option>
                 </select>
             </div>
-
+            --}}
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Date Range</label>
+                <div class="input-icon">
+                    <span class="input-icon-addon"><i class="ti ti-calendar"></i></span>
+                    <input type="text" id="dateRangeInput" class="form-control form-control-sm"
+                           placeholder="All Time" readonly autocomplete="off">
+                </div>
+                <input type="hidden" name="date_preset" id="datePresetInput" value="{{ $datePreset }}">
+                <input type="hidden" name="date_from" id="dateFromInput" value="{{ $dateFrom }}">
+                <input type="hidden" name="date_to" id="dateToInput" value="{{ $dateTo }}">
+            </div>
             @if(auth()->user()->isSuperAdmin())
                 <div class="col-md-2">
                     <label class="form-label small mb-1">Manager</label>
@@ -92,7 +104,7 @@
             ['key' => 'new_leads', 'label' => 'New Leads', 'icon' => 'ti-sparkles', 'color' => 'bg-blue'],
             ['key' => 'contacted', 'label' => 'Contacted', 'icon' => 'ti-phone-call', 'color' => 'bg-azure'],
             ['key' => 'follow_up', 'label' => 'Follow-up', 'icon' => 'ti-calendar-time', 'color' => 'bg-yellow'],
-            ['key' => 'site_visit', 'label' => 'Site Visit', 'icon' => 'ti-building-estate', 'color' => 'bg-teal'],
+            ['key' => 'meeting', 'label' => 'Meeting', 'icon' => 'ti-building-estate', 'color' => 'bg-teal'],
             ['key' => 'booked', 'label' => 'Booked', 'icon' => 'ti-trophy', 'color' => 'bg-green'],
         ];
     @endphp
@@ -259,6 +271,64 @@
 </div>
 
 <!-- Agent Productivity Leaderboard (DASH-FR-8/9/15) -->
+@php
+    $drill = array_filter([
+        'date_preset'    => $datePreset,
+        'date_from'      => $dateFrom,
+        'date_to'        => $dateTo,
+        'manager_id'     => request('manager_id'),
+        'agent_id'       => request('agent_id'),
+        'lead_source_id' => request('lead_source_id'),
+        'project_id'     => request('project_id'),
+    ]);
+@endphp
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Agent Productivity Leaderboard</h3>
+        <div class="card-actions text-secondary small">Ranked by Booked Leads, then Calls</div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-vcenter card-table table-hover" id="leaderboardTable">
+            <thead>
+                <tr>
+                    <th data-sort>#</th>
+                    <th data-sort>Agent</th>
+                    <th data-sort>Manager</th>
+                    <th data-sort class="text-center">Total Calls</th>
+                    <th data-sort class="text-center">Connected</th>
+                    <th data-sort class="text-center">Not Connected</th>
+                    <th data-sort class="text-center">Leads Contacted</th>
+                    <th data-sort class="text-center">Booked Leads</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($leaderboard as $idx => $row)
+                    <tr data-row>
+                        <td class="text-secondary" data-value="{{ $idx + 1 }}">{{ $idx + 1 }}</td>
+                        <td data-value="{{ $row['agent']->name }}">
+                            <a href="{{ route('dashboard.agent-calls', ['agent' => $row['agent']->id] + $drill) }}"
+                               class="text-reset text-decoration-none d-block" title="View call log">
+                                <div class="fw-semibold">{{ $row['agent']->name }} <i class="ti ti-chevron-right small text-secondary"></i></div>
+                                <div class="text-secondary small">{{ $row['agent']->user_code }}</div>
+                            </a>
+                        </td>
+                        <td>{{ $row['agent']->manager?->name ?? '—' }}</td>
+                        <td class="text-center fw-semibold">{{ $row['total_calls'] }}</td>
+                        <td class="text-center text-green">{{ $row['connected_calls'] }}</td>
+                        <td class="text-center text-secondary">{{ $row['not_connected_calls'] }}</td>
+                        <td class="text-center">{{ $row['leads_contacted'] }}</td>
+                        <td class="text-center"><span class="badge bg-green-lt fs-6">{{ $row['booked_leads'] }}</span></td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="8" class="text-center text-secondary py-4">No agent activity data for the selected filters.</td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</div>
+{{--
 <div class="card">
     <div class="card-header">
         <h3 class="card-title">Agent Productivity Leaderboard</h3>
@@ -304,4 +374,101 @@
         </table>
     </div>
 </div>
+--}}
 @endsection
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/litepicker/dist/litepicker.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/litepicker/dist/plugins/ranges.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const input   = document.getElementById('dateRangeInput');
+    const preset  = document.getElementById('datePresetInput');
+    const fromEl  = document.getElementById('dateFromInput');
+    const toEl    = document.getElementById('dateToInput');
+    const form    = input.closest('form');
+
+    const today = new Date();
+    const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+
+    // Map the server-side preset to initial dates so the input shows something meaningful
+    const presetDates = {
+        today:  [today, today],
+        '7days':  [daysAgo(6), today],
+        '30days': [daysAgo(29), today],
+    };
+    let startDate = null, endDate = null;
+    if (fromEl.value && toEl.value) {
+        startDate = new Date(fromEl.value + 'T00:00:00');
+        endDate   = new Date(toEl.value + 'T00:00:00');
+    } else if (presetDates[preset.value]) {
+        [startDate, endDate] = presetDates[preset.value];
+    }
+
+    const picker = new Litepicker({
+        element: input,
+        singleMode: false,
+        numberOfMonths: 2,
+        numberOfColumns: 2,
+        autoApply: true,
+        format: 'DD MMM YYYY',
+        delimiter: ' – ',
+        maxDate: today,
+        startDate: startDate,
+        endDate: endDate,
+        dropdowns: { minYear: 2020, maxYear: null, months: true, years: true },
+        plugins: ['ranges'],
+        ranges: {
+            position: 'left',
+            force: false,
+            customRanges: {
+                'Today': [today, today],
+                'Yesterday': [daysAgo(1), daysAgo(1)],
+                'Last 7 Days': [daysAgo(6), today],
+                'Last 30 Days': [daysAgo(29), today],
+                'This Month': [monthStart, today],
+                'Last Month': [lastMonthStart, lastMonthEnd],
+            },
+        },
+        setup: (p) => {
+            p.on('selected', (d1, d2) => {
+                fromEl.value = d1.format('YYYY-MM-DD');
+                toEl.value   = d2.format('YYYY-MM-DD');
+                preset.value = 'custom';
+                form.submit();
+            });
+        },
+    });
+
+    if (!startDate) input.value = ''; // "All Time" state shows the placeholder
+});
+</script>
+<script>
+(function () {
+    const table = document.getElementById('leaderboardTable');
+    if (!table) return;
+    const tbody = table.tBodies[0];
+
+    table.querySelectorAll('th[data-sort]').forEach(th => {
+        th.style.cursor = 'pointer';
+        th.addEventListener('click', () => {
+            const idx = th.cellIndex;
+            const dir = th.dataset.dir === 'asc' ? 'desc' : 'asc';
+            table.querySelectorAll('th').forEach(h => { delete h.dataset.dir; h.querySelector('.sort-ind')?.remove(); });
+            th.dataset.dir = dir;
+
+            const val = r => (r.cells[idx].dataset.value ?? r.cells[idx].textContent).trim();
+            const rows = Array.from(tbody.querySelectorAll('tr[data-row]')).sort((a, b) => {
+                const x = val(a), y = val(b), nx = parseFloat(x), ny = parseFloat(y);
+                const cmp = (!isNaN(nx) && !isNaN(ny)) ? nx - ny : x.localeCompare(y);
+                return dir === 'asc' ? cmp : -cmp;
+            });
+            rows.forEach(r => tbody.appendChild(r));
+            th.insertAdjacentHTML('beforeend', ' <span class="sort-ind">' + (dir === 'asc' ? '▲' : '▼') + '</span>');
+        });
+    });
+})();
+</script>
+@endpush
