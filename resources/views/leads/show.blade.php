@@ -5,9 +5,9 @@
 
 @section('actions')
 <div class="btn-list">
-    <a href="tel:{{ $lead->phone }}" class="btn btn-success">
+    <!-- <a href="tel:{{ $lead->phone }}" class="btn btn-success">
         <i class="ti ti-phone-call me-1"></i> Tap to Call
-    </a>
+    </a> -->
     @if($lead->client)
         <a href="{{ route('clients.show', $lead->client) }}" class="btn btn-outline-primary">
             <i class="ti ti-briefcase me-1"></i> View Client ({{ $lead->client->client_code }})
@@ -19,9 +19,9 @@
               data-confirm-title="Convert to Client profile?"
               data-confirm-ok="Yes, Convert">
             @csrf
-            <button type="submit" class="btn btn-outline-primary">
+            <!-- <button type="submit" class="btn btn-outline-primary">
                 <i class="ti ti-user-check me-1"></i> Convert to Client
-            </button>
+            </button> -->
         </form>
     @endif
     <a href="{{ route('leads.index') }}" class="btn btn-outline-secondary">
@@ -93,7 +93,7 @@
         </div>
 
         <!-- Update Lead Status (Triggers Meta CAPI automatically!) -->
-        <div class="card mb-3">
+        <!-- <div class="card mb-3">
             <div class="card-header">
                 <h3 class="card-title">Update Status</h3>
                 @if($lead->isFromMeta())
@@ -125,7 +125,7 @@
                     </button>
                 </form>
             </div>
-        </div>
+        </div> -->
 
         <!-- Assignment (Super Admin / Manager) -->
         <div class="card mb-3">
@@ -211,6 +211,7 @@
     <!-- Right Column: Quick Actions (Call, Note, Follow-Up, Site Visit) + Read-Only Timeline -->
     <div class="col-lg-7">
         <!-- Action Tabs -->
+        {{--
         <div class="card mb-3">
             <div class="card-header">
                 <ul class="nav nav-tabs card-header-tabs" data-bs-toggle="tabs">
@@ -308,6 +309,7 @@
                 </div>
             </div>
         </div>
+        --}}
 
         <!-- Complete Read-Only Chronological Lead Log / Audit Trail (LEAD-FR-22, LEAD-FR-23, LEAD-FR-31) -->
         <div class="card">

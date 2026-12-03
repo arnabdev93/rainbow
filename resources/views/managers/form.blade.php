@@ -39,7 +39,7 @@
                             {{ old('panel_access', $manager->panel_access) ? 'checked' : '' }}>
                         <span class="form-check-label fw-semibold">Give admin panel access</span>
                     </label>
-                    <div class="form-hint">When enabled, the backend auto-generates a password and emails it to the manager.</div>
+                    <!-- <div class="form-hint">When enabled, the backend auto-generates a password and emails it to the manager.</div> -->
                 </div>
 
                 <div class="col-md-12" id="permissionsBox" style="display: {{ old('panel_access', $manager->panel_access) ? 'block' : 'none' }};">

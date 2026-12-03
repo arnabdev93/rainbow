@@ -81,7 +81,7 @@
                     </select>
                 </div>
             @endif
-            <div class="col-md-2">
+            <!-- <div class="col-md-2">
                 <label class="form-label small mb-1">Project</label>
                 <select name="project_id" class="form-select form-select-sm">
                     <option value="">All Projects</option>
@@ -98,7 +98,7 @@
                         <option value="{{ $camp }}" {{ request('campaign_name') == $camp ? 'selected' : '' }}>{{ $camp }}</option>
                     @endforeach
                 </select>
-            </div>
+            </div> -->
             <div class="col-md-2">
                 <label class="form-label small mb-1">Date From</label>
                 <input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control form-control-sm">

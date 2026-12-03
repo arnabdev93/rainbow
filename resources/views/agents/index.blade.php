@@ -48,7 +48,7 @@
                     <th>Agent</th>
                     <th>Phone & Email</th>
                     <th>Assigned Manager</th>
-                    <th>Panel Access</th>
+                    <!-- <th>Panel Access</th> -->
                     <th class="text-center">Open Leads</th>
                     <th class="text-center">Overdue Follow-ups</th>
                     <th>Status</th>
@@ -77,13 +77,13 @@
                             <div class="text-secondary">{{ $a->email }}</div>
                         </td>
                         <td>{{ $a->manager?->name ?? '—' }}</td>
-                        <td>
+                        <!-- <td>
                             @if($a->panel_access)
                                 <span class="badge bg-green-lt mb-1">Panel Enabled</span>
                             @else
                                 <span class="badge bg-secondary-lt">No Panel Access</span>
                             @endif
-                        </td>
+                        </td> -->
                         <td class="text-center"><span class="badge bg-blue-lt">{{ $a->open_leads_count }}</span></td>
                         <td class="text-center">
                             <span class="badge bg-{{ $a->overdue_followups_count > 0 ? 'red' : 'secondary' }}-lt">{{ $a->overdue_followups_count }}</span>

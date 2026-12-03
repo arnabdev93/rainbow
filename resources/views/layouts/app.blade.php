@@ -206,7 +206,7 @@
                         </a>
                     </li>
 
-                    <li class="nav-item">
+                    <!-- <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('follow-ups.*') ? 'active' : '' }}" href="{{ route('follow-ups.index') }}">
                             <span class="nav-link-icon"><i class="ti ti-bell-ringing"></i></span>
                             <span class="nav-link-title">Follow-Up Reminders</span>
@@ -218,7 +218,7 @@
                             <span class="nav-link-icon"><i class="ti ti-building-estate"></i></span>
                             <span class="nav-link-title">Site Visits</span>
                         </a>
-                    </li>
+                    </li> -->
 
                     <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('clients.*') ? 'active' : '' }}" href="{{ route('clients.index') }}">
@@ -245,12 +245,12 @@
                         </li>
                     @endif
 
-                    <li class="nav-item">
+                    <!-- <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">
                             <span class="nav-link-icon"><i class="ti ti-chart-bar"></i></span>
                             <span class="nav-link-title">Reports & Analytics</span>
                         </a>
-                    </li>
+                    </li> -->
 
                     @if($u->isSuperAdmin() || $u->isManager())
                         <li class="nav-item">
