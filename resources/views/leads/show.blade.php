@@ -126,7 +126,62 @@
                 </form>
             </div>
         </div> -->
+        <!-- Update Lead Status (Triggers Meta CAPI automatically!) -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Update Status</h3>
+                @if($lead->isFromMeta())
+                    <span class="badge bg-primary-lt ms-auto">Meta CAPI Auto-Sync</span>
+                @endif
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('leads.status', $lead) }}"
+                    data-confirm="This change will be logged in the immutable audit trail."
+                    data-confirm-title="Confirm status change?"
+                    data-confirm-ok="Yes, Update">
+                    @csrf
+                    <div class="mb-2">
+                        <label class="form-label small">New Lead Status</label>
+                        <select name="lead_status_id" class="form-select" required>
+                            @foreach($statuses as $st)
+                                <option value="{{ $st->id }}" {{ $lead->lead_status_id == $st->id ? 'selected' : '' }}>
+                                    {{ $st->name }} @if($lead->isFromMeta() && $st->capi_event) (→ Meta CAPI: {{ $st->capi_event }}) @endif
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <input type="text" name="note" class="form-control form-control-sm" placeholder="Optional reason / remark...">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="ti ti-refresh me-1"></i> Update Status
+                    </button>
+                </form>
+            </div>
+        </div>
+        @if($interestForm)
+            <div class="card mb-3">
+                <div class="card-header"><h3 class="card-title">Interest Form</h3></div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-5 text-secondary">Purpose</dt>
+                        <dd class="col-7">{{ $interestForm->purpose }}</dd>
 
+                        <dt class="col-5 text-secondary">Property Type</dt>
+                        <dd class="col-7">{{ $interestForm->property_type }}</dd>
+
+                        <dt class="col-5 text-secondary">Bedroom Type</dt>
+                        <dd class="col-7">{{ $interestForm->bedroom_type }}</dd>
+
+                        <dt class="col-5 text-secondary">Budget</dt>
+                        <dd class="col-7">{{ $interestForm->budget }}</dd>
+
+                        <dt class="col-5 text-secondary">Timeline</dt>
+                        <dd class="col-7">{{ $interestForm->timeline }}</dd>
+                    </dl>
+                </div>
+            </div>
+        @endif
         <!-- Assignment (Super Admin / Manager) -->
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Lead Assignment</h3></div>
@@ -310,6 +365,27 @@
             </div>
         </div>
         --}}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Follow-Ups</h3></div>
+            <div class="list-group list-group-flush">
+                @forelse($lead->followUps as $f)
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <span class="fw-semibold">{{ $f->due_at->format('d M Y, h:i A') }}</span>
+                            <span>
+                                @if($f->tag)
+                                    <span class="badge bg-primary-lt">{{ $f->tag }}</span>
+                                @endif
+                                <span class="badge bg-secondary-lt">{{ ucfirst($f->status) }}</span>
+                            </span>
+                        </div>
+                        <div class="small text-secondary">{{ $f->note }}</div>
+                    </div>
+                @empty
+                    <div class="list-group-item text-secondary">No follow-ups yet.</div>
+                @endforelse
+            </div>
+        </div>
 
         <!-- Complete Read-Only Chronological Lead Log / Audit Trail (LEAD-FR-22, LEAD-FR-23, LEAD-FR-31) -->
         <div class="card">

@@ -325,10 +325,18 @@ class AgentCallController extends Controller
             }
 
             // 5. Status Change (explicit status wins; otherwise scheduling a site visit sets SITE_VISIT_SCHEDULED)
+            // if ($requestedStatus) {
+            //     $statusService->changeStatus($lead, $requestedStatus, $agent, 'Updated via post-call workflow');
+            // } elseif ($siteVisitModel && ($svStatus = LeadStatus::byCode('SITE_VISIT_SCHEDULED'))) {
+            //     $statusService->changeStatus($lead, $svStatus, $agent, 'Auto-updated on site visit scheduling');
+            // }
             if ($requestedStatus) {
                 $statusService->changeStatus($lead, $requestedStatus, $agent, 'Updated via post-call workflow');
-            } elseif ($siteVisitModel && ($svStatus = LeadStatus::byCode('SITE_VISIT_SCHEDULED'))) {
-                $statusService->changeStatus($lead, $svStatus, $agent, 'Auto-updated on site visit scheduling');
+            } elseif (in_array($lead->status?->code, ['NEW', 'NOT_CONNECTED'], true)) {
+                $code = $validated['outcome'] === 'connected' ? 'CONNECTED' : 'NOT_CONNECTED';
+                $reason = collect([$call->outcomeLabel(), $validated['call_note'] ?? null])->filter()->implode(' - ');
+
+                $statusService->changeStatus($lead, LeadStatus::byCode($code), $agent, $reason);
             }
 
             return compact('call', 'noteModel', 'followUpModel', 'siteVisitModel');

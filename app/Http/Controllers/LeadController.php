@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use App\Models\LeadInterestForm;
 
 class LeadController extends Controller
 {
@@ -132,6 +133,7 @@ class LeadController extends Controller
             $managerId = $agent->manager_id;
         }
 
+
         $tags = collect(explode(',', (string) ($validated['tags'] ?? '')))
             ->map(fn ($t) => trim($t))
             ->filter()
@@ -210,8 +212,9 @@ class LeadController extends Controller
             ->orderBy('name')
             ->get();
         $projects = Project::active()->orderBy('name')->get();
+        $interestForm = LeadInterestForm::where('lead_id', $lead->id)->first();
 
-        return view('leads.show', compact('lead', 'statuses', 'managers', 'agents', 'projects'));
+        return view('leads.show', compact('lead', 'statuses', 'managers', 'agents', 'projects','interestForm'));
     }
 
     public function updateStatus(Request $request, Lead $lead, LeadStatusService $statusService): RedirectResponse|JsonResponse

@@ -479,7 +479,8 @@
                 "type": "object",
                 "required": ["lead_status_id"],
                 "properties": {
-                  "lead_status_id": { "type": "integer", "example": 5 },
+                  "lead_status_id": { "type": "integer", "example": 4 },
+                  "reason": { "type": "string", "enum": ["Low budget", "Already bought", "By mistake", "Wrong number"], "description": "For NOT_INTERESTED: reason or note is required" },
                   "note": { "type": "string", "example": "Verified AED 3M budget and ready to view this weekend." }
                 }
               }
@@ -517,6 +518,40 @@
         },
         "responses": {
           "201": { "description": "Note created and appended to timeline" }
+        }
+      }
+    },
+        "/api/v1/agent/leads/{lead}/interest-form": {
+      "post": {
+        "tags": ["3. My Leads"],
+        "summary": "Save Interested Form",
+        "description": "Saves the interest form for a CONNECTED or INTERESTED lead, sets status to INTERESTED and adds the Qualified tag.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "lead", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "Lead ID" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["purpose", "property_type", "bedroom_type", "budget", "timeline"],
+                "properties": {
+                  "purpose": { "type": "string", "enum": ["Investment", "End use"], "example": "Investment" },
+                  "property_type": { "type": "string", "enum": ["Villa", "Town houses", "Apartment", "Commercial"], "example": "Apartment" },
+                  "bedroom_type": { "type": "string", "enum": ["Studio", "1 bed", "2 bed", "Villa", "Town houses"], "example": "2 bed" },
+                  "budget": { "type": "string", "example": "AED 500K - AED 1.0M" },
+                  "timeline": { "type": "string", "enum": ["Immediately", "Within 1 month", "1-2 month", "2+ month"], "example": "Within 1 month" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Interest form saved" },
+          "403": { "description": "Lead is not assigned to this agent" },
+          "422": { "description": "Validation error or status not allowed" }
         }
       }
     },
@@ -699,6 +734,7 @@
                 "required": ["due_at"],
                 "properties": {
                   "due_at": { "type": "string", "format": "date-time", "example": "2026-11-28T10:30:00Z" },
+                  "tag": { "type": "string", "enum": ["Hot", "Warm", "Cold", "Agent"], "example": "Hot" },
                   "note": { "type": "string", "example": "Follow up on mortgage pre-approval" }
                 }
               }

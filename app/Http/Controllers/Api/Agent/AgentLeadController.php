@@ -13,6 +13,10 @@ use App\Services\LeadStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+use Illuminate\Validation\Rule;
+use App\Models\LeadInterestForm;
+use Illuminate\Support\Facades\DB;
+
 class AgentLeadController extends Controller
 {
     public function index(Request $request): JsonResponse
@@ -21,7 +25,9 @@ class AgentLeadController extends Controller
         $agent = $request->user();
 
         $query = Lead::with(['status', 'leadSource', 'project', 'openFollowUps'])
-            ->where('agent_id', $agent->id);
+            // ->where('agent_id', $agent->id);
+            ->where('agent_id', $agent->id)
+            ->whereHas('status', fn ($q) => $q->whereNotIn('code', ['NOT_INTERESTED', 'LOST']));
 
         if ($search = trim((string) $request->input('search'))) {
             $query->where(function ($q) use ($search) {
@@ -183,6 +189,7 @@ class AgentLeadController extends Controller
                     'performed_role' => $l->performed_role,
                     'created_at' => $l->created_at?->toIso8601String(),
                 ])->values(),
+                'interest_form' => LeadInterestForm::where('lead_id', $lead->id)->first(),
             ]),
         ]);
     }
@@ -205,8 +212,26 @@ class AgentLeadController extends Controller
                 'message' => 'The selected lead status is inactive or invalid.',
             ], 422);
         }
+        if (in_array($newStatus->code, ['PROPERTY_BOOKED', 'LOST']) && $lead->status?->code !== 'INTERESTED') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only an interested lead can be marked as Booked or Deal Lost.',
+            ], 422);
+        }
 
-        $statusService->changeStatus($lead, $newStatus, $agent, $validated['note'] ?? null);
+        // $statusService->changeStatus($lead, $newStatus, $agent, $validated['note'] ?? null);
+        if ($newStatus->code === 'NOT_INTERESTED') {
+                $request->validate([
+                    'reason' => ['nullable', 'required_without:note', Rule::in(['Low budget', 'Already bought', 'By mistake', 'Wrong number'])],
+                    'note'   => ['required_without:reason'],
+                ]);
+        }
+
+        $note = collect([$request->input('reason'), $validated['note'] ?? null])->filter()->implode(' - ') ?: null;
+        $statusService->changeStatus($lead, $newStatus, $agent, $note);
+
+
+
         $lead->refresh()->load(['status', 'leadSource', 'project', 'openFollowUps']);
 
         return response()->json([
@@ -300,5 +325,38 @@ class AgentLeadController extends Controller
             'created_at' => $lead->created_at?->toIso8601String(),
             'updated_at' => $lead->updated_at?->toIso8601String(),
         ];
+    }
+    public function saveInterestForm(Request $request, Lead $lead, LeadStatusService $statusService): JsonResponse
+    {
+        $agent = $request->user();
+        $this->authorizeLeadOwnership($agent, $lead);
+
+        // abort_unless(in_array($lead->status?->code, ['CONNECTED', 'INTERESTED']), 422, 'Interest form is not available for this status.');
+        if (! in_array($lead->status?->code, ['CONNECTED', 'INTERESTED'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Interest form is not available for this status.',
+            ], 422);
+        }
+
+        $data = $request->validate([
+            'purpose'       => ['required', Rule::in(['Investment', 'End use'])],
+            'property_type' => ['required', Rule::in(['Villa', 'Town houses', 'Apartment', 'Commercial'])],
+            'bedroom_type'  => ['required', Rule::in(['Studio', '1 bed', '2 bed', 'Villa', 'Town houses'])],
+            'budget'        => ['required', 'string', 'max:50'],
+            'timeline'      => ['required', Rule::in(['Immediately', 'Within 1 month', '1-2 month', '2+ month'])],
+        ]);
+
+        DB::transaction(function () use ($lead, $agent, $data) {
+            LeadInterestForm::updateOrCreate(['lead_id' => $lead->id], $data + ['agent_id' => $agent->id]);
+
+            $lead->update(['tags' => array_values(array_unique([...($lead->tags ?? []), 'Qualified']))]);
+
+            LeadLogService::record($lead, 'interest_form_saved', null, null, 'Interest form saved', $agent, false);
+        });
+
+        $statusService->changeStatus($lead, LeadStatus::byCode('INTERESTED'), $agent);
+
+        return response()->json(['success' => true, 'message' => 'Interest form saved.']);
     }
 }

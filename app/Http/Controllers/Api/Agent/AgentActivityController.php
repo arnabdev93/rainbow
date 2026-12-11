@@ -14,6 +14,7 @@ use App\Services\LeadStatusService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AgentActivityController extends Controller
 {
@@ -21,7 +22,10 @@ class AgentActivityController extends Controller
     {
         /** @var User $agent */
         $agent = $request->user();
-        $agentLeadIds = Lead::where('agent_id', $agent->id)->pluck('id');
+        // $agentLeadIds = Lead::where('agent_id', $agent->id)->pluck('id');
+        $agentLeadIds = Lead::where('agent_id', $agent->id)
+            ->whereHas('status', fn ($q) => $q->whereNotIn('code', ['NOT_INTERESTED', 'LOST']))
+            ->pluck('id');
 
         $query = FollowUp::with(['lead.status'])
             ->whereIn('lead_id', $agentLeadIds);
@@ -66,6 +70,7 @@ class AgentActivityController extends Controller
         $validated = $request->validate([
             'due_at' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:500'],
+            'tag' => ['nullable', Rule::in(['Hot', 'Warm', 'Cold', 'Agent'])],
         ]);
 
         $followUp = FollowUp::create([
@@ -75,6 +80,7 @@ class AgentActivityController extends Controller
             'due_at' => $validated['due_at'],
             'status' => FollowUp::STATUS_OPEN,
             'note' => $validated['note'] ?? null,
+            'tag' => $validated['tag'] ?? null,
         ]);
 
         LeadLogService::record(
@@ -156,7 +162,10 @@ class AgentActivityController extends Controller
     {
         /** @var User $agent */
         $agent = $request->user();
-        $agentLeadIds = Lead::where('agent_id', $agent->id)->pluck('id');
+        // $agentLeadIds = Lead::where('agent_id', $agent->id)->pluck('id');
+        $agentLeadIds = Lead::where('agent_id', $agent->id)
+        ->whereHas('status', fn ($q) => $q->whereNotIn('code', ['NOT_INTERESTED', 'LOST']))
+        ->pluck('id');
 
         $query = SiteVisit::with(['lead.status', 'project'])
             ->whereIn('lead_id', $agentLeadIds);
@@ -408,6 +417,7 @@ class AgentActivityController extends Controller
             ] : null,
             'due_at' => $followUp->due_at?->toIso8601String(),
             'status' => $followUp->status,
+            'tag' => $followUp->tag,
             'is_overdue' => $followUp->isOverdue(),
             'note' => $followUp->note,
             'completed_at' => $followUp->completed_at?->toIso8601String(),
