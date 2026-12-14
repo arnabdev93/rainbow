@@ -36,11 +36,8 @@ Route::prefix('v1/agent')->name('api.v1.agent.')->group(function () {
         Route::patch('/leads/{lead}/status', [AgentLeadController::class, 'updateStatus'])->name('leads.status');
         Route::post('/leads/{lead}/notes', [AgentLeadController::class, 'addNote'])->name('leads.notes.store');
 
-        //new
+        //new add
         Route::post('/leads/{lead}/interest-form', [AgentLeadController::class, 'saveInterestForm'])->name('leads.interest-form');
-
-
-
 
 
         // Tap-to-Call, Call Logs, Post-Call Workflow & Pending Updates

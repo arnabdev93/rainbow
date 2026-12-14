@@ -125,6 +125,7 @@ class AgentLeadController extends Controller
             'data' => array_merge($this->formatLeadSummary($lead), [
                 'email' => $lead->email,
                 'tags' => $lead->tags ?? [],
+                'interest_form' => LeadInterestForm::where('lead_id', $lead->id)->first(),
                 'assigned_at' => $lead->assigned_at?->toIso8601String(),
                 'first_response_at' => $lead->first_response_at?->toIso8601String(),
                 'manager' => $lead->manager ? [
@@ -163,6 +164,7 @@ class AgentLeadController extends Controller
                     'status' => $f->status,
                     'is_overdue' => $f->isOverdue(),
                     'note' => $f->note,
+                    'tag' => $f->tag,
                     'completed_at' => $f->completed_at?->toIso8601String(),
                     'created_at' => $f->created_at?->toIso8601String(),
                 ])->values(),
@@ -212,12 +214,12 @@ class AgentLeadController extends Controller
                 'message' => 'The selected lead status is inactive or invalid.',
             ], 422);
         }
-        if (in_array($newStatus->code, ['PROPERTY_BOOKED', 'LOST']) && $lead->status?->code !== 'INTERESTED') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Only an interested lead can be marked as Booked or Deal Lost.',
-            ], 422);
-        }
+        // if (in_array($newStatus->code, ['PROPERTY_BOOKED', 'LOST']) && $lead->status?->code !== 'INTERESTED') {
+        //     return response()->json([
+        //         'success' => false,
+        //         'message' => 'Only an interested lead can be marked as Booked or Deal Lost.',
+        //     ], 422);
+        // }
 
         // $statusService->changeStatus($lead, $newStatus, $agent, $validated['note'] ?? null);
         if ($newStatus->code === 'NOT_INTERESTED') {
@@ -227,7 +229,9 @@ class AgentLeadController extends Controller
                 ]);
         }
 
-        $note = collect([$request->input('reason'), $validated['note'] ?? null])->filter()->implode(' - ') ?: null;
+        // $note = collect([$request->input('reason'), $validated['note'] ?? null])->filter()->implode(' - ') ?: null;
+        $reason = $newStatus->code === 'NOT_INTERESTED' ? $request->input('reason') : null;
+        $note = collect([$reason, $validated['note'] ?? null])->filter()->implode(' - ') ?: null;
         $statusService->changeStatus($lead, $newStatus, $agent, $note);
 
 
