@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use App\Mail\UserCredentialsMail;
+use Illuminate\Support\Facades\Log;
 
 class AgentController extends Controller
 {
@@ -92,7 +94,7 @@ class AgentController extends Controller
         $managerId = $user->isManager() ? $user->id : $validated['manager_id'];
         $plainPassword = Str::password(10, true, true, false);
         $avatarPath = $request->hasFile('avatar') ? $request->file('avatar')->store('avatars', 'public') : null;
-        $panelAccess = $request->boolean('panel_access');
+        // $panelAccess = $request->boolean('panel_access');
 
         $agent = User::create([
             'user_code' => User::generateCode(User::ROLE_AGENT),
@@ -100,7 +102,7 @@ class AgentController extends Controller
             'phone' => $validated['phone'],
             'email' => $validated['email'],
             'role' => User::ROLE_AGENT,
-            'panel_access' => $panelAccess,
+            // 'panel_access' => $panelAccess,
             'manager_id' => $managerId,
             'panel_access' => true,
             'status' => User::STATUS_ACTIVE,
@@ -109,14 +111,23 @@ class AgentController extends Controller
             'password' => Hash::make($plainPassword),
         ]);
 
-        Mail::to($agent->email)->send(new WelcomeCredentialsMail($agent, $plainPassword));
+        // Mail::to($agent->email)->send(new WelcomeCredentialsMail($agent, $plainPassword));
+        $flash = "Agent {$agent->name} ({$agent->user_code}) created.";
+        try {
+            Mail::to($agent->email)->send(new UserCredentialsMail($agent, $plainPassword));
+            $flash .= ' Credentials emailed.';
+        } catch (\Throwable $e) {
+            Log::error('Agent credentials mail failed: ' . $e->getMessage());
+            $flash .= ' But email could not be sent.';
+        }
 
         AuditService::record('Agent', $agent->id, "{$agent->user_code} ({$agent->name})", 'created', null, [
             'manager_id' => $managerId,
         ]);
 
-        return redirect()->route('agents.index')
-            ->with('success', "Agent {$agent->name} ({$agent->user_code}) created. Credentials emailed (dev preview password: {$plainPassword}).");
+        // return redirect()->route('agents.index')
+        //     ->with('success', "Agent {$agent->name} ({$agent->user_code}) created. Credentials emailed (dev preview password: {$plainPassword}).");
+        return redirect()->route('agents.index')->with('success', $flash);
     }
 
     public function edit(Request $request, User $agent): View

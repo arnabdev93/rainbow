@@ -222,6 +222,12 @@ class AgentLeadController extends Controller
         // }
 
         // $statusService->changeStatus($lead, $newStatus, $agent, $validated['note'] ?? null);
+        if ($newStatus->code === 'INTERESTED') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Use the interest form to mark a lead as Interested.',
+            ], 422);
+        }
         if ($newStatus->code === 'NOT_INTERESTED') {
                 $request->validate([
                     'reason' => ['nullable', 'required_without:note', Rule::in(['Low budget', 'Already bought', 'By mistake', 'Wrong number'])],

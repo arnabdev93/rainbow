@@ -18,7 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Models\LeadInterestForm;
-
+use Illuminate\Support\Carbon;
 class LeadController extends Controller
 {
     public function index(Request $request): View
@@ -27,6 +27,10 @@ class LeadController extends Controller
         $viewMode = $request->input('view', 'list'); // list or board
 
         $query = Lead::visibleTo($user)->with(['status', 'manager', 'agent', 'project', 'leadSource']);
+
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $datePreset = ($dateFrom && $dateTo)? 'custom': $request->input('date_preset', '7days');
 
         $this->applyFilters($query, $request);
 
@@ -51,7 +55,7 @@ class LeadController extends Controller
             $leads = $query->orderByDesc('updated_at')->paginate($perPage)->withQueryString();
             $boardLeads = collect();
         }
-
+        // \Log::info('Query: ' . $query->toRawSql());
         return view('leads.index', compact(
             'viewMode',
             'leads',
@@ -62,7 +66,8 @@ class LeadController extends Controller
             'agents',
             'sources',
             'projects',
-            'campaigns'
+            'campaigns',
+            'datePreset','dateFrom','dateTo'
         ));
     }
 
@@ -132,7 +137,6 @@ class LeadController extends Controller
             }
             $managerId = $agent->manager_id;
         }
-
 
         $tags = collect(explode(',', (string) ($validated['tags'] ?? '')))
             ->map(fn ($t) => trim($t))
@@ -213,7 +217,6 @@ class LeadController extends Controller
             ->get();
         $projects = Project::active()->orderBy('name')->get();
         $interestForm = LeadInterestForm::where('lead_id', $lead->id)->first();
-
         return view('leads.show', compact('lead', 'statuses', 'managers', 'agents', 'projects','interestForm'));
     }
 
@@ -431,8 +434,19 @@ class LeadController extends Controller
         if ($tag = trim((string) $request->input('tag'))) {
             $query->whereJsonContains('tags', $tag);
         }
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $datePreset = ($dateFrom && $dateTo)? 'custom': $request->input('date_preset', '7days');
+        [$start, $end] = $this->resolveDateRange($datePreset, $dateFrom, $dateTo);
 
-        if ($request->input('date_preset') === 'today') {
+        if($start && $end){
+            // $query->whereDate('created_at', '>=', $start);
+            $query->whereBetween('updated_at', [$start, $end]);
+        }
+        // if ($end) {
+        //     $query->whereDate('created_at', '<=', $end);
+        // }
+        /*if ($request->input('date_preset') === 'today') {
             $query->whereDate('created_at', today());
         } else {
             if ($from = $request->input('date_from')) {
@@ -442,8 +456,26 @@ class LeadController extends Controller
                 $query->whereDate('created_at', '<=', $to);
             }
         }
-    }
+        */
 
+    }
+    protected function resolveDateRange(string $preset, ?string $from, ?string $to): array
+    {
+        try {
+            return match ($preset) {
+                'today' => [now()->startOfDay(), now()->endOfDay()],
+                '7days' => [now()->subDays(6)->startOfDay(), now()->endOfDay()],
+                '30days' => [now()->subDays(29)->startOfDay(), now()->endOfDay()],
+                'custom' => [
+                    $from ? Carbon::parse($from)->startOfDay() : null,
+                    $to ? Carbon::parse($to)->endOfDay() : null,
+                ],
+                default => [null, null],
+            };
+        } catch (\Throwable $e) {
+            return [now()->startOfDay(), now()->endOfDay()];
+        }
+    }
     protected function authorizeLeadAccess(User $user, Lead $lead): void
     {
         $canSee = Lead::visibleTo($user)->where('id', $lead->id)->exists();
