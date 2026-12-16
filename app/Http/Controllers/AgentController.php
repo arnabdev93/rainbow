@@ -94,7 +94,7 @@ class AgentController extends Controller
         $managerId = $user->isManager() ? $user->id : $validated['manager_id'];
         $plainPassword = Str::password(10, true, true, false);
         $avatarPath = $request->hasFile('avatar') ? $request->file('avatar')->store('avatars', 'public') : null;
-        // $panelAccess = $request->boolean('panel_access');
+        $panelAccess = $request->boolean('panel_access');
 
         $agent = User::create([
             'user_code' => User::generateCode(User::ROLE_AGENT),
@@ -102,7 +102,7 @@ class AgentController extends Controller
             'phone' => $validated['phone'],
             'email' => $validated['email'],
             'role' => User::ROLE_AGENT,
-            // 'panel_access' => $panelAccess,
+            'panel_access' => $panelAccess,
             'manager_id' => $managerId,
             'panel_access' => true,
             'status' => User::STATUS_ACTIVE,

@@ -13,7 +13,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
-
+use App\Services\DateRanger;
 class DashboardController extends Controller
 {
     public function index(Request $request): View
@@ -29,8 +29,7 @@ class DashboardController extends Controller
         $agentId = $user->isAgent() ? $user->id : $request->input('agent_id');
         $sourceId = $request->input('lead_source_id');
         $projectId = $request->input('project_id');
-
-        [$start, $end] = $this->resolveDateRange($datePreset, $dateFrom, $dateTo);
+        [$start, $end] = DateRanger::resolveDateRange($datePreset, $dateFrom, $dateTo);
         /*
         $baseLeadQuery = Lead::visibleTo($user);
         if ($start && $end) {
@@ -191,23 +190,6 @@ class DashboardController extends Controller
             'dateTo'
         ));
     }
-    protected function resolveDateRange(string $preset, ?string $from, ?string $to): array
-    {
-        try {
-            return match ($preset) {
-                'today' => [now()->startOfDay(), now()->endOfDay()],
-                '7days' => [now()->subDays(6)->startOfDay(), now()->endOfDay()],
-                '30days' => [now()->subDays(29)->startOfDay(), now()->endOfDay()],
-                'custom' => [
-                    $from ? Carbon::parse($from)->startOfDay() : null,
-                    $to ? Carbon::parse($to)->endOfDay() : null,
-                ],
-                default => [null, null],
-            };
-        } catch (\Throwable $e) {
-            return [now()->startOfDay(), now()->endOfDay()];
-        }
-    }
     protected function scopedLeadQuery(Request $request, User $user, ?Carbon $start, ?Carbon $end)
     {
         $managerId = $user->isSuperAdmin() ? $request->input('manager_id') : null;
@@ -234,7 +216,7 @@ class DashboardController extends Controller
         $dateFrom   = $request->input('date_from');
         $dateTo     = $request->input('date_to');
         $datePreset = ($dateFrom && $dateTo) ? 'custom' : $request->input('date_preset', 'today');
-        [$start, $end] = $this->resolveDateRange($datePreset, $dateFrom, $dateTo);
+        [$start, $end] = DateRanger::resolveDateRange($datePreset, $dateFrom, $dateTo);
 
         $leadIds = $this->scopedLeadQuery($request, $user, $start, $end)->pluck('id');
 

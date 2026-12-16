@@ -8,6 +8,7 @@
     <title>@yield('title', 'Dashboard') — {{ \App\Models\CrmSetting::getValue('company_name', 'Rainbow Properties') }} CRM</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta21/dist/css/tabler.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <style>
         :root {
             --tblr-font-sans-serif: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -172,6 +173,55 @@
             transform: translateY(-2px);
             box-shadow: 0 6px 16px rgba(183, 142, 45, .18);
         }
+        /*For Select2 custom css - START*/
+            /* box: same size as .form-control-sm */
+            .ts-wrapper { padding: 0; border: 0; background: none; box-shadow: none; }
+            .ts-wrapper .ts-control {
+                min-height: 31px;
+                padding: 0 .5rem;
+                font-size: .875rem;
+                border: 1px solid #dadfe5;
+                border-radius: 4px;
+                box-shadow: none;
+                background-color: #fff;
+                flex-wrap: nowrap;
+                align-items: center;
+            }
+            .ts-wrapper.single .ts-control { height: 31px; padding-right: 1.75rem; }
+            .ts-wrapper.focus .ts-control {
+                border-color: #B78E2D;
+                box-shadow: 0 0 0 .2rem rgba(183, 142, 45, .20);
+            }
+            .ts-control > input { font-size: .875rem; margin: 0 !important; padding: 0 !important; }
+
+            /* multi-select chips */
+            .ts-wrapper.multi .ts-control { overflow-x: auto; padding-right: 1.75rem; }
+            .ts-wrapper.multi .ts-control > div {
+                background: #FBF6EA; color: #9A7420;
+                border: 1px solid #E5D29F; border-radius: 3px;
+                margin: 0 3px 0 0; padding: 0 .35rem;
+                font-size: .8rem; line-height: 20px; white-space: nowrap;
+            }
+            /* arrow for multi (single already has one from the theme) */
+            .ts-wrapper.multi .ts-control::after {
+                content: ""; position: absolute; right: .6rem; top: 50%;
+                width: .4rem; height: .4rem; margin-top: -.35rem;
+                border-right: 1.5px solid #8a94a6; border-bottom: 1.5px solid #8a94a6;
+                transform: rotate(45deg); pointer-events: none;
+            }
+
+            /* dropdown list: solid white, above everything */
+            .ts-dropdown {
+                z-index: 2000;
+                background: #fff !important;
+                font-size: .85rem;
+                border: 1px solid #dadfe5;
+                border-radius: 4px;
+                box-shadow: 0 6px 18px rgba(22, 20, 17, .15);
+            }
+            .ts-dropdown .option { padding: .25rem .6rem; background: #fff; }
+            .ts-dropdown .option.active { background: #FBF6EA; color: #9A7420; }
+        /*For Select2 custom css - END*/
     </style>
     @stack('styles')
 </head>
@@ -206,19 +256,19 @@
                         </a>
                     </li>
 
-                    <!-- <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('follow-ups.*') ? 'active' : '' }}" href="{{ route('follow-ups.index') }}">
-                            <span class="nav-link-icon"><i class="ti ti-bell-ringing"></i></span>
-                            <span class="nav-link-title">Follow-Up Reminders</span>
-                        </a>
-                    </li>
+                    <!--<li class="nav-item">-->
+                    <!--    <a class="nav-link {{ request()->routeIs('follow-ups.*') ? 'active' : '' }}" href="{{ route('follow-ups.index') }}">-->
+                    <!--        <span class="nav-link-icon"><i class="ti ti-bell-ringing"></i></span>-->
+                    <!--        <span class="nav-link-title">Follow-Up Reminders</span>-->
+                    <!--    </a>-->
+                    <!--</li>-->
 
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('site-visits.*') ? 'active' : '' }}" href="{{ route('site-visits.index') }}">
-                            <span class="nav-link-icon"><i class="ti ti-building-estate"></i></span>
-                            <span class="nav-link-title">Site Visits</span>
-                        </a>
-                    </li> -->
+                    <!--<li class="nav-item">-->
+                    <!--    <a class="nav-link {{ request()->routeIs('site-visits.*') ? 'active' : '' }}" href="{{ route('site-visits.index') }}">-->
+                    <!--        <span class="nav-link-icon"><i class="ti ti-building-estate"></i></span>-->
+                    <!--        <span class="nav-link-title">Site Visits</span>-->
+                    <!--    </a>-->
+                    <!--</li>-->
 
                     <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('clients.*') ? 'active' : '' }}" href="{{ route('clients.index') }}">
@@ -245,12 +295,12 @@
                         </li>
                     @endif
 
-                    <!-- <li class="nav-item">
+                    <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">
                             <span class="nav-link-icon"><i class="ti ti-chart-bar"></i></span>
                             <span class="nav-link-title">Reports & Analytics</span>
                         </a>
-                    </li> -->
+                    </li>
 
                     @if($u->isSuperAdmin() || $u->isManager())
                         <li class="nav-item">
@@ -272,6 +322,12 @@
                     @if($u->isSuperAdmin())
                         <li class="nav-item mt-3">
                             <div class="px-3 text-uppercase text-secondary small fw-bold mb-1">Admin Configuration</div>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('adsets.*') ? 'active' : '' }}" href="{{ route('adsets.index') }}">
+                                <span class="nav-link-icon"><i class="ti ti-ad-2"></i></span>
+                                <span class="nav-link-title">Ad Sets</span>
+                            </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('settings.meta') ? 'active' : '' }}" href="{{ route('settings.meta') }}">
@@ -411,6 +467,17 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta21/dist/js/tabler.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+document.querySelectorAll('select.js-select').forEach(el => {
+    new TomSelect(el, {
+        allowEmptyOption: true,          // keeps the "All ..." option selectable
+        maxOptions: null,                // don't cap the list
+        dropdownParent: 'body',
+        plugins: el.multiple ? ['remove_button'] : [],
+    });
+});
+</script>
 @stack('scripts')
 </body>
 </html>

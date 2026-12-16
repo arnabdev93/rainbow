@@ -2,7 +2,7 @@
 
 @section('title', 'Dashboard')
 @section('pretitle', 'Overview')
-
+{{--
 @section('actions')
 <div class="btn-list">
     @if(!auth()->user()->isAgent())
@@ -17,6 +17,32 @@
     @endif
 </div>
 @endsection
+--}}
+@push('styles')
+    <style type="text/css">
+        :root {
+            --litepicker-is-start-color-bg: #B78E2D;               /* start day */
+            --litepicker-is-end-color-bg: #B78E2D;                 /* end day */
+            --litepicker-is-in-range-color: rgba(183, 142, 45, .18); /* days between */
+            --litepicker-day-color-hover: #B78E2D;                 /* hover on a day */
+            --litepicker-is-today-color: #9A7420;                  /* today's date */
+            --litepicker-button-prev-month-color-hover: #B78E2D;   /* month arrows */
+            --litepicker-button-next-month-color-hover: #B78E2D;
+        }
+
+        /* Predefined ranges sidebar (Today, Yesterday, Last 7 Days...) */
+        .litepicker .container__predefined-ranges button:hover {
+            background: #FBF6EA;
+            color: #9A7420;
+        }
+
+        /* Month/year dropdowns focus */
+        .litepicker .month-item-header select:focus {
+            outline: none;
+            border-color: #B78E2D;
+        }
+    </style>
+@endpush
 
 @section('content')
 <!-- Filters -->
@@ -78,7 +104,7 @@
                     @endforeach
                 </select>
             </div>
-
+            {{--
             <div class="col-md-2">
                 <label class="form-label small mb-1">Project</label>
                 <select name="project_id" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -88,7 +114,7 @@
                     @endforeach
                 </select>
             </div>
-
+            --}}
             <div class="col-md-2 d-flex gap-1">
                 <button type="submit" class="btn btn-sm btn-primary w-100">Apply</button>
                 <a href="{{ route('dashboard') }}" class="btn btn-sm btn-outline-secondary">Reset</a>

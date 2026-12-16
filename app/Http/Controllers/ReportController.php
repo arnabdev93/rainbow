@@ -12,7 +12,7 @@ use Illuminate\View\View;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-
+use App\Services\DateRanger;
 class ReportController extends Controller
 {
     public function index(Request $request): View
@@ -27,6 +27,10 @@ class ReportController extends Controller
 
         $sources = LeadSource::ordered()->get();
         $statuses = LeadStatus::ordered()->get();
+
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $datePreset = ($dateFrom && $dateTo)? 'custom': $request->input('date_preset', '30days');
 
         $leadQuery = $this->buildFilteredQuery($request);
         $totalLeads = (clone $leadQuery)->count();
@@ -85,7 +89,8 @@ class ReportController extends Controller
             'bySource',
             'byCampaign',
             'byStatus',
-            'agentSummary'
+            'agentSummary',
+            'datePreset','dateFrom','dateTo'
         ));
     }
 
@@ -179,14 +184,22 @@ class ReportController extends Controller
         if ($statusId = $request->input('lead_status_id')) {
             $query->where('lead_status_id', $statusId);
         }
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $datePreset = ($dateFrom && $dateTo)? 'custom': $request->input('date_preset', '30days');
+        [$start, $end] = DateRanger::resolveDateRange($datePreset, $dateFrom, $dateTo);
 
-        if ($from = $request->input('date_from')) {
-            $query->whereDate('created_at', '>=', $from);
+        if($start && $end){
+            // $query->whereDate('created_at', '>=', $start);
+            $query->whereBetween('created_at', [$start, $end]);
         }
+        // if ($from = $request->input('date_from')) {
+        //     $query->whereDate('created_at', '>=', $from);
+        // }
 
-        if ($to = $request->input('date_to')) {
-            $query->whereDate('created_at', '<=', $to);
-        }
+        // if ($to = $request->input('date_to')) {
+        //     $query->whereDate('created_at', '<=', $to);
+        // }
 
         return $query;
     }

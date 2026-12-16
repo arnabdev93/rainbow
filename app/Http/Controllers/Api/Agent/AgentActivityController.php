@@ -138,6 +138,7 @@ class AgentActivityController extends Controller
             'completed_at' => null,
             'note' => $validated['note'] ?? $followUp->note,
         ]);
+        $followUp->forceFill(['reminder_sent_at' => null])->save();
 
         $fresh = $followUp->fresh('lead.status');
 

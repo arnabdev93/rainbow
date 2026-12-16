@@ -39,6 +39,8 @@ class Lead extends Model
         'meta_lead_id',
         'campaign_name',
         'ad_set_name',
+        'ad_set_id',
+        'meta_adset_id',
         'ad_name',
         'form_name',
         'form_answers',
@@ -77,6 +79,11 @@ class Lead extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function adSet(): BelongsTo
+    {
+        return $this->belongsTo(AdSet::class, 'ad_set_id');
     }
 
     public function manager(): BelongsTo

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AdSetController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientController;
@@ -15,7 +16,6 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserDataController;
-
 // Swagger UI convenience alias
 Route::redirect('/api-docs', '/api/docs');
 
@@ -65,6 +65,8 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
     // Lead Management
     Route::prefix('leads')->name('leads.')->group(function () {
         Route::get('/', [LeadController::class, 'index'])->name('index');
+        Route::get('/board-index', [LeadController::class, 'boardIndex'])->name('board-index');
+        Route::get('board-column', [LeadController::class, 'boardColumn'])->name('board-column');
         Route::get('/create', [LeadController::class, 'create'])->name('create');
         Route::post('/', [LeadController::class, 'store'])->name('store');
         Route::post('/bulk-action', [LeadController::class, 'bulkAction'])->name('bulk-action');
@@ -77,12 +79,13 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
             Route::post('/confirm', [LeadImportController::class, 'confirm'])->name('confirm');
             Route::get('/{importJob}/errors', [LeadImportController::class, 'downloadErrors'])->name('errors');
         });
+
         Route::get('/{lead}', [LeadController::class, 'show'])->name('show');
         Route::post('/{lead}/status', [LeadController::class, 'updateStatus'])->name('status');
         Route::post('/{lead}/assignment', [LeadController::class, 'updateAssignment'])->name('assignment');
         Route::post('/{lead}/notes', [LeadController::class, 'addNote'])->name('notes');
         Route::post('/{lead}/tags', [LeadController::class, 'updateTags'])->name('tags');
-
+        Route::get('/{lead}/logs/{log}/document', [LeadController::class, 'downloadLogDocument'])->name('logs.document');
         // Lead Activities
         Route::post('/{lead}/calls', [ActivityController::class, 'storeCall'])->name('calls.store');
         Route::post('/{lead}/follow-ups', [ActivityController::class, 'storeFollowUp'])->name('follow-ups.store');
@@ -123,6 +126,19 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
 
     // Audit Trail (Super Admin sees all, Manager sees own team)
     Route::middleware('role:super_admin,manager')->get('/audit-trail', [SettingsController::class, 'auditTrail'])->name('audit.index');
+
+    // Ad Sets: Meta sync, manual CRUD, manager assignment (Super Admin only)
+    Route::middleware('role:super_admin')->prefix('adsets')->name('adsets.')->group(function () {
+        Route::get('/', [AdSetController::class, 'index'])->name('index');
+        Route::get('/create', [AdSetController::class, 'create'])->name('create');
+        Route::post('/', [AdSetController::class, 'store'])->name('store');
+        Route::post('/sync', [AdSetController::class, 'sync'])->name('sync');
+        Route::get('/{adSet}/edit', [AdSetController::class, 'edit'])->name('edit');
+        Route::put('/{adSet}', [AdSetController::class, 'update'])->name('update');
+        Route::post('/{adSet}/assign', [AdSetController::class, 'assign'])->name('assign');
+        Route::post('/{adSet}/toggle-auto-assign', [AdSetController::class, 'toggleAutoAssign'])->name('toggle-auto-assign');
+        Route::delete('/{adSet}', [AdSetController::class, 'destroy'])->name('destroy');
+    });
 
     // Admin Settings (Super Admin only)
     Route::middleware('role:super_admin')->prefix('settings')->name('settings.')->group(function () {

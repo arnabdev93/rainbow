@@ -29,7 +29,7 @@ class AgentAuthController extends Controller
             'device_push_token' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $user = User::with('manager')
+        $user = User::with(['manager','teamAgents:id,user_code,name,manager_id'])
             ->where('email', strtolower(trim($validated['email'])))
             ->first();
 
@@ -41,17 +41,17 @@ class AgentAuthController extends Controller
             ], 401);
         }
 
-        if (! $user->isAgent()) {
+        if (! $user->isAgent() && ! $user->isManager()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Only Agent accounts can sign in to the mobile app.',
+                'message' => 'Only Agent or Manager accounts can sign in to the mobile app.',
             ], 403);
         }
 
         if (! $user->isActive()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Your account has been blocked. Please contact your manager.',
+                'message' => 'Your account has been blocked. Please contact your Superior.',
                 'code' => 'ACCOUNT_BLOCKED',
             ], 403);
         }
@@ -65,7 +65,7 @@ class AgentAuthController extends Controller
         $newToken = $user->createToken($tokenName, ['agent'], $expiresAt);
 
         AuditService::record(
-            entityType: 'Agent',
+            entityType: $user->isAgent() ? 'Agent' : 'Manager',
             entityId: $user->id,
             entityLabel: "{$user->user_code} ({$user->name})",
             action: 'mobile_login',
@@ -105,7 +105,7 @@ class AgentAuthController extends Controller
     public function profile(Request $request): JsonResponse
     {
         /** @var User $agent */
-        $agent = $request->user()->load('manager');
+        $agent = $request->user()->load(['manager', 'teamAgents:id,user_code,name,manager_id']);
 
         return response()->json([
             'success' => true,
@@ -241,13 +241,14 @@ class AgentAuthController extends Controller
             'avatar_url' => $agent->avatar ? Storage::disk('public')->url($agent->avatar) : null,
             'must_change_password' => (bool) $agent->must_change_password,
             'has_push_token' => ! empty($agent->device_push_token),
-            'manager' => $agent->manager ? [
-                'id' => $agent->manager->id,
-                'user_code' => $agent->manager->user_code,
-                'name' => $agent->manager->name,
-                'phone' => $agent->manager->phone,
-                'email' => $agent->manager->email,
-            ] : null,
+            'manager' => $agent->isAgent() ? ($agent->manager ? [
+                            'id' => $agent->manager->id,
+                            'user_code' => $agent->manager->user_code,
+                            'name' => $agent->manager->name,
+                            'phone' => $agent->manager->phone,
+                            'email' => $agent->manager->email,
+                        ] : null) : null,
+            'agents' => $agent->isManager() ? $agent->teamAgents : [],
             'created_at' => $agent->created_at?->toIso8601String(),
             'updated_at' => $agent->updated_at?->toIso8601String(),
         ];

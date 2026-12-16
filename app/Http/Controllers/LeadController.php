@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+
 use App\Models\CrmSetting;
 use App\Models\Lead;
+use App\Models\LeadLog;
 use App\Models\LeadNote;
 use App\Models\LeadSource;
 use App\Models\LeadStatus;
@@ -19,8 +21,14 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Models\LeadInterestForm;
 use Illuminate\Support\Carbon;
+use App\Services\DateRanger;
+use Illuminate\Support\Facades\Storage;
+use App\Helpers\FirebasePushHelper;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
 class LeadController extends Controller
 {
+    private const BOARD_PAGE_SIZE = 25;
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -48,12 +56,31 @@ class LeadController extends Controller
         $campaigns = Lead::visibleTo($user)->whereNotNull('campaign_name')->distinct()->pluck('campaign_name');
 
         if ($viewMode === 'board') {
-            $boardLeads = $query->orderByDesc('updated_at')->limit(300)->get()->groupBy('lead_status_id');
+            // $boardLeads = $query->orderByDesc('updated_at')->limit(300)->get()->groupBy('lead_status_id');
+            // 1) true totals per status, one query
+            $boardTotals = (clone $query)->reorder()
+                ->select('lead_status_id', \DB::raw('COUNT(*) as total'))
+                ->groupBy('lead_status_id')
+                ->pluck('total', 'lead_status_id');
+
+            // 2) first page of every column, one UNION ALL query
+            $union = null;
+            foreach ($activeStatuses as $st) {
+                $q = (clone $query)->reorder()
+                    ->where('lead_status_id', $st->id)
+                    ->orderByDesc('updated_at')->orderByDesc('id')
+                    ->limit(self::BOARD_PAGE_SIZE);
+
+                $union = $union ? $union->unionAll($q) : $q;
+            }
+
+            $boardLeads = $union ? $union->get()->groupBy('lead_status_id') : collect();
             $leads = null;
         } else {
             $perPage = in_array((int) $request->input('per_page', 25), [25, 50, 100], true) ? (int) $request->input('per_page', 25) : 25;
             $leads = $query->orderByDesc('updated_at')->paginate($perPage)->withQueryString();
             $boardLeads = collect();
+            $boardTotals = collect();
         }
         // \Log::info('Query: ' . $query->toRawSql());
         return view('leads.index', compact(
@@ -67,10 +94,95 @@ class LeadController extends Controller
             'sources',
             'projects',
             'campaigns',
-            'datePreset','dateFrom','dateTo'
+            'datePreset','dateFrom','dateTo','boardTotals'
         ));
     }
+    public function boardColumn(Request $request)
+    {
+        $query = Lead::visibleTo($request->user())->with(['status', 'manager', 'agent']);
+        $this->applyFilters($query, $request);
+        $query->where('lead_status_id', (int) $request->input('status_id'));
 
+        $total = (clone $query)->count();
+        $leads = $query->orderByDesc('updated_at')->orderByDesc('id')
+            ->offset(max(0, (int) $request->input('offset', 0)))
+            ->limit(self::BOARD_PAGE_SIZE)
+            ->get();
+
+        return response()->json([
+            'html'  => $leads->map(fn ($l) => view('leads.board-card', ['lead' => $l])->render())->implode(''),
+            'count' => $leads->count(),
+            'total' => $total,
+        ]);
+    }
+    public function boardIndex(Request $request): View
+    {
+        $user = $request->user();
+        $viewMode = $request->input('view', 'list'); // list or board
+
+        $query = Lead::visibleTo($user)->with(['status', 'manager', 'agent', 'project', 'leadSource']);
+
+        $dateFrom = $request->input('date_from');
+        $dateTo = $request->input('date_to');
+        $datePreset = ($dateFrom && $dateTo)? 'custom': $request->input('date_preset', '7days');
+
+        $this->applyFilters($query, $request);
+
+        $statuses = LeadStatus::ordered()->get();
+        $activeStatuses = $statuses->where('is_active', true);
+
+        $managers = $user->isSuperAdmin() ? User::managers()->orderBy('name')->get() : collect();
+        $agents = User::agents()
+            ->when($user->isManager(), fn ($q) => $q->where('manager_id', $user->id))
+            ->when($user->isSuperAdmin() && $request->filled('manager_id'), fn ($q) => $q->where('manager_id', $request->input('manager_id')))
+            ->orderBy('name')
+            ->get();
+        $sources = LeadSource::active()->ordered()->get();
+        $projects = Project::active()->orderBy('name')->get();
+        $campaigns = Lead::visibleTo($user)->whereNotNull('campaign_name')->distinct()->pluck('campaign_name');
+
+        if ($viewMode === 'board') {
+            // $boardLeads = $query->orderByDesc('updated_at')->limit(300)->get()->groupBy('lead_status_id');
+            // 1) true totals per status, one query
+            $boardTotals = (clone $query)->reorder()
+                ->select('lead_status_id', \DB::raw('COUNT(*) as total'))
+                ->groupBy('lead_status_id')
+                ->pluck('total', 'lead_status_id');
+
+            // 2) first page of every column, one UNION ALL query
+            $union = null;
+            foreach ($activeStatuses as $st) {
+                $q = (clone $query)->reorder()
+                    ->where('lead_status_id', $st->id)
+                    ->orderByDesc('updated_at')->orderByDesc('id')
+                    ->limit(self::BOARD_PAGE_SIZE);
+
+                $union = $union ? $union->unionAll($q) : $q;
+            }
+
+            $boardLeads = $union ? $union->get()->groupBy('lead_status_id') : collect();
+            $leads = null;
+        } else {
+            $perPage = in_array((int) $request->input('per_page', 25), [25, 50, 100], true) ? (int) $request->input('per_page', 25) : 25;
+            $leads = $query->orderByDesc('updated_at')->paginate($perPage)->withQueryString();
+            $boardLeads = collect();
+            $boardTotals = collect();
+        }
+        // \Log::info('Query: ' . $query->toRawSql());
+        return view('leads.board-index', compact(
+            'viewMode',
+            'leads',
+            'boardLeads',
+            'statuses',
+            'activeStatuses',
+            'managers',
+            'agents',
+            'sources',
+            'projects',
+            'campaigns',
+            'datePreset','dateFrom','dateTo','boardTotals'
+        ));
+    }
     public function create(Request $request): View
     {
         $user = $request->user();
@@ -91,7 +203,8 @@ class LeadController extends Controller
         return view('leads.create', compact('managers', 'agents', 'sources', 'projects', 'statuses', 'defaultStatus'));
     }
 
-    public function store(Request $request, LeadAssignmentService $assignmentService): RedirectResponse
+    // public function store(Request $request, LeadAssignmentService $assignmentService): RedirectResponse
+    public function store(Request $request, LeadAssignmentService $assignmentService, FirebasePushHelper $push): RedirectResponse
     {
         $user = $request->user();
         abort_if($user->isAgent(), 403);
@@ -181,6 +294,9 @@ class LeadController extends Controller
         if (! $agentId) {
             $assignmentService->autoAssignIfEnabled($lead);
         }
+        //new
+        $this->notifyNewLead($lead, $push);
+        //
 
         return redirect()->route('leads.show', $lead)
             ->with('success', "Lead {$lead->lead_code} created successfully." . ($isDuplicateFlagged ? ' (Flagged as duplicate phone)' : ''));
@@ -216,7 +332,7 @@ class LeadController extends Controller
             ->orderBy('name')
             ->get();
         $projects = Project::active()->orderBy('name')->get();
-        $interestForm = LeadInterestForm::where('lead_id', $lead->id)->first();
+        $interestForm = LeadInterestForm::where('lead_id', $lead->id)->orderBy('id','DESC')->get();
         return view('leads.show', compact('lead', 'statuses', 'managers', 'agents', 'projects','interestForm'));
     }
 
@@ -437,8 +553,7 @@ class LeadController extends Controller
         $dateFrom = $request->input('date_from');
         $dateTo = $request->input('date_to');
         $datePreset = ($dateFrom && $dateTo)? 'custom': $request->input('date_preset', '7days');
-        [$start, $end] = $this->resolveDateRange($datePreset, $dateFrom, $dateTo);
-
+        [$start, $end] = DateRanger::resolveDateRange($datePreset, $dateFrom, $dateTo);
         if($start && $end){
             // $query->whereDate('created_at', '>=', $start);
             $query->whereBetween('updated_at', [$start, $end]);
@@ -459,22 +574,31 @@ class LeadController extends Controller
         */
 
     }
-    protected function resolveDateRange(string $preset, ?string $from, ?string $to): array
+    //new
+    protected function notifyNewLead(Lead $lead, FirebasePushHelper $push): void
     {
-        try {
-            return match ($preset) {
-                'today' => [now()->startOfDay(), now()->endOfDay()],
-                '7days' => [now()->subDays(6)->startOfDay(), now()->endOfDay()],
-                '30days' => [now()->subDays(29)->startOfDay(), now()->endOfDay()],
-                'custom' => [
-                    $from ? Carbon::parse($from)->startOfDay() : null,
-                    $to ? Carbon::parse($to)->endOfDay() : null,
-                ],
-                default => [null, null],
-            };
-        } catch (\Throwable $e) {
-            return [now()->startOfDay(), now()->endOfDay()];
+        $lead = $lead->fresh(['agent', 'manager']);
+
+        $receiver = $lead->agent ?? $lead->manager;
+        if (! $receiver) {
+            return;
         }
+
+        $push->send(
+            $receiver->device_push_token,
+            'New Lead Assigned',
+            "{$lead->client_name} ({$lead->lead_code})",
+            ['type' => 'new_lead', 'lead_id' => $lead->id]
+        );
+    }
+    //
+    public function downloadLogDocument(Request $request, Lead $lead, LeadLog $log): StreamedResponse
+    {
+        $this->authorizeLeadAccess($request->user(), $lead);
+        abort_unless((int) $log->lead_id === (int) $lead->id && $log->document_path, 404);
+        abort_unless(Storage::disk('local')->exists($log->document_path), 404, 'File not found.');
+
+        return Storage::disk('local')->download($log->document_path, $log->document_name);
     }
     protected function authorizeLeadAccess(User $user, Lead $lead): void
     {

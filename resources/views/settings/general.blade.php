@@ -53,7 +53,7 @@
     </div>
 
     <!-- Lead Sources -->
-    <div class="col-lg-6">
+    <div class="col-lg-12">
         <div class="card">
             <div class="card-header"><h3 class="card-title">Lead Sources & Per-Source Round Robin</h3></div>
             <div class="card-body pb-2">
@@ -95,7 +95,7 @@
             </div>
         </div>
     </div>
-
+    {{--
     <!-- Projects -->
     <div class="col-lg-6">
         <div class="card">
@@ -132,5 +132,6 @@
             </div>
         </div>
     </div>
+    --}}
 </div>
 @endsection

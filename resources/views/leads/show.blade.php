@@ -29,7 +29,23 @@
     </a>
 </div>
 @endsection
-
+@push('styles')
+<style type="text/css">
+    .min-w-0 { min-width: 0; }
+    .timeline-item { overflow-wrap: anywhere; }
+    .log-chips { display: flex; flex-wrap: wrap; gap: .25rem; }
+    .log-chip {
+        background: #FBF6EA; color: #5c4a1a;
+        border: 1px solid #E5D29F; border-radius: 4px;
+        padding: .05rem .4rem; font-size: .75rem;
+    }
+    /* Interest for pairs  */
+    .interest-list { max-height: 380px; overflow-y: auto; }
+    .if-pair { display: flex; gap: .5rem; align-items: baseline; }
+    .if-label { color: #6c7a91; flex: 0 0 4.2rem; }
+    .if-value { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+</style>
+@endpush
 @section('content')
 <div class="row row-cards">
     <!-- Left Column: Lead Info, Status, Assignment, Meta Details -->
@@ -159,29 +175,6 @@
                 </form>
             </div>
         </div>
-        @if($interestForm)
-            <div class="card mb-3">
-                <div class="card-header"><h3 class="card-title">Interest Form</h3></div>
-                <div class="card-body">
-                    <dl class="row mb-0">
-                        <dt class="col-5 text-secondary">Purpose</dt>
-                        <dd class="col-7">{{ $interestForm->purpose }}</dd>
-
-                        <dt class="col-5 text-secondary">Property Type</dt>
-                        <dd class="col-7">{{ $interestForm->property_type }}</dd>
-
-                        <dt class="col-5 text-secondary">Bedroom Type</dt>
-                        <dd class="col-7">{{ $interestForm->bedroom_type }}</dd>
-
-                        <dt class="col-5 text-secondary">Budget</dt>
-                        <dd class="col-7">{{ $interestForm->budget }}</dd>
-
-                        <dt class="col-5 text-secondary">Timeline</dt>
-                        <dd class="col-7">{{ $interestForm->timeline }}</dd>
-                    </dl>
-                </div>
-            </div>
-        @endif
         <!-- Assignment (Super Admin / Manager) -->
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Lead Assignment</h3></div>
@@ -261,6 +254,97 @@
                 </div>
             </div>
         @endif
+        @if($interestForm->isNotEmpty())
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title">Interest Forms</h3>
+                    <span class="badge bg-primary-lt ms-auto">{{ $interestForm->count() }}</span>
+                </div>
+                <div class="list-group list-group-flush interest-list">
+                    @foreach($interestForm as $form)
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary-lt">{{ $form->purpose }}</span>
+                                    @if($loop->first)
+                                        <span class="badge bg-green-lt">Latest</span>
+                                    @endif
+                                </div>
+                                <span class="small text-secondary text-nowrap">{{ $form->created_at?->format('d M Y, H:i') }}</span>
+                            </div>
+
+                            <div class="row g-2 small">
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Property</span>
+                                    <span class="if-value">{{ $form->property_type }}</span>
+                                </div>
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Bedrooms</span>
+                                    <span class="if-value">{{ $form->bedroom_type }}</span>
+                                </div>
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Budget</span>
+                                    <span class="if-value">{{ $form->budget }}</span>
+                                </div>
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Timeline</span>
+                                    <span class="if-value">{{ $form->timeline }}</span>
+                                </div>
+                            </div>
+
+                            @if($form->agent)
+                                <div class="small text-secondary mt-2">
+                                    <i class="ti ti-user me-1"></i>{{ $form->agent->name }}
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+        {{--
+        @if($interestForm)
+            <div class="card mb-3">
+                <div class="card-header"><h3 class="card-title">Lead Interested Details</h3></div>
+                <div class="list-group list-group-flush">
+                    @forelse($interestForm as $instfrm)
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <span class="fw-semibold">{{ $instfrm->created_at->format('d M Y, h:i A') }}</span>
+                                <span>
+                                    @if($f->tag)
+                                        <span class="badge bg-primary-lt">{{ $f->tag }}</span>
+                                    @endif
+                                    <span class="badge bg-secondary-lt">{{ ucfirst($f->status) }}</span>
+                                </span>
+                            </div>
+                            <div class="small text-secondary">{{ $f->note }}</div>
+                        </div>
+                    @empty
+                        <div class="list-group-item text-secondary">Lead not interested yet</div>
+                    @endforelse
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-5 text-secondary">Purpose</dt>
+                        <dd class="col-7">{{ $interestForm->purpose }}</dd>
+
+                        <dt class="col-5 text-secondary">Property Type</dt>
+                        <dd class="col-7">{{ $interestForm->property_type }}</dd>
+
+                        <dt class="col-5 text-secondary">Bedroom Type</dt>
+                        <dd class="col-7">{{ $interestForm->bedroom_type }}</dd>
+
+                        <dt class="col-5 text-secondary">Budget</dt>
+                        <dd class="col-7">{{ $interestForm->budget }}</dd>
+
+                        <dt class="col-5 text-secondary">Timeline</dt>
+                        <dd class="col-7">{{ $interestForm->timeline }}</dd>
+                    </dl>
+                </div>
+            </div>
+        @endif
+        --}}
     </div>
 
     <!-- Right Column: Quick Actions (Call, Note, Follow-Up, Site Visit) + Read-Only Timeline -->
@@ -395,6 +479,58 @@
             </div>
             <div class="card-body">
                 @forelse($lead->logs as $log)
+                    @php
+                        $decode = function ($v) {
+                            if (!is_string($v) || !str_starts_with(trim($v), '{')) return null;
+                            $d = json_decode($v, true);
+                            return is_array($d) ? $d : null;
+                        };
+                        $oldArr = $decode($log->old_value);
+                        $newArr = $decode($log->new_value);
+                    @endphp
+                    <div class="timeline-item">
+                        <span class="timeline-dot" style="background: {{ str_contains($log->action_type, 'capi') ? '#0ca678' : (str_contains($log->action_type, 'status') ? '#f59f00' : '#206bc4') }}"></span>
+
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="min-w-0 flex-grow-1">
+                                <span class="fw-semibold">{{ $log->actionLabel() }}</span>
+                                @if(!$oldArr && !$newArr && ($log->old_value || $log->new_value))
+                                    <span class="ms-1 small">
+                                        @if($log->old_value)
+                                            <span class="badge bg-secondary-lt">{{ $log->old_value }}</span> →
+                                        @endif
+                                        @if($log->new_value)
+                                            <span class="badge bg-primary-lt">{{ $log->new_value }}</span>
+                                        @endif
+                                    </span>
+                                @endif
+                            </div>
+                            <span class="small text-secondary text-nowrap flex-shrink-0">{{ $log->created_at->format('d M Y, H:i:s') }}</span>
+                        </div>
+
+                        @if($newArr)
+                            <div class="log-chips mt-1">
+                                @foreach($newArr as $k => $v)
+                                    <span class="log-chip">
+                                        <span class="text-secondary">{{ ucwords(str_replace('_', ' ', $k)) }}:</span>
+                                        {{ is_array($v) ? implode(', ', $v) : $v }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if($log->note)
+                            <div class="small text-dark mt-1">{{ $log->note }}</div>
+                        @endif
+                        <div class="small text-secondary mt-1">
+                            Performed by <strong>{{ $log->performed_by_name }}</strong> ({{ $log->performed_role }})
+                        </div>
+                    </div>
+                @empty
+                    <div class="text-secondary text-center py-3">No log entries recorded yet.</div>
+                @endforelse
+                {{--
+                @forelse($lead->logs as $log)
                     <div class="timeline-item">
                         <span class="timeline-dot" style="background: {{ str_contains($log->action_type, 'capi') ? '#0ca678' : (str_contains($log->action_type, 'status') ? '#f59f00' : '#206bc4') }}"></span>
                         <div class="d-flex justify-content-between align-items-start">
@@ -423,6 +559,7 @@
                 @empty
                     <div class="text-secondary text-center py-3">No log entries recorded yet.</div>
                 @endforelse
+                --}}
             </div>
         </div>
     </div>

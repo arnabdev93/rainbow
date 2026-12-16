@@ -19,10 +19,10 @@ class EnsureActiveAgent
             ], 401);
         }
 
-        if (! $user->isAgent()) {
+        if (! $user->isAgent() && ! $user->isManager()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Forbidden. This API is restricted to Agent accounts.',
+                'message' => 'Forbidden. This API is restricted to Agent/Manager accounts.',
             ], 403);
         }
 

@@ -105,6 +105,7 @@
                     </select>
                 </div>
             @endif
+            {{--
             <div class="col-md-2">
                 <label class="form-label small mb-1">Project</label>
                 <select name="project_id" class="form-select form-select-sm">
@@ -114,6 +115,7 @@
                     @endforeach
                 </select>
             </div>
+            --}}
             <div class="col-md-2">
                 <label class="form-label small mb-1">Meta Campaign</label>
                 <select name="campaign_name" class="form-select form-select-sm">
@@ -165,6 +167,32 @@
 
     <div class="kanban-board">
         @foreach($activeStatuses as $status)
+            @php
+                $colLeads = $boardLeads->get($status->id, collect());
+                $colTotal = (int) ($boardTotals[$status->id] ?? 0);
+            @endphp
+            <div class="kanban-col">
+                <div class="kanban-col-header d-flex justify-content-between align-items-center" style="border-top: 3px solid {{ $status->color }}">
+                    <div>
+                        <span class="fw-bold small">{{ $status->name }}</span>
+                        @if($status->capi_event)
+                            <span class="badge bg-primary-lt ms-1" title="Triggers Meta CAPI event">CAPI: {{ $status->capi_event }}</span>
+                        @endif
+                    </div>
+                    <span class="badge bg-secondary-lt" id="col-count-{{ $status->id }}">
+                        {{ $colLeads->count() < $colTotal ? $colLeads->count() . ' / ' . $colTotal : $colTotal }}
+                    </span>
+                </div>
+                <div class="kanban-cards" data-status-id="{{ $status->id }}" data-status-name="{{ $status->name }}"
+                     data-total="{{ $colTotal }}" data-loaded="{{ $colLeads->count() }}">
+                    @foreach($colLeads as $lead)
+                        @include('leads.board-card', ['lead' => $lead])
+                    @endforeach
+                </div>
+            </div>
+        @endforeach
+        {{--
+        @foreach($activeStatuses as $status)
             @php($colLeads = $boardLeads->get($status->id, collect()))
             <div class="kanban-col">
                 <div class="kanban-col-header d-flex justify-content-between align-items-center" style="border-top: 3px solid {{ $status->color }}">
@@ -204,6 +232,7 @@
                 </div>
             </div>
         @endforeach
+        --}}
     </div>
 @else
     <!-- List View with Bulk Actions (LEAD-FR-1 & LEAD-FR-28) -->
@@ -341,6 +370,91 @@
 @if($viewMode === 'board')
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script>
+const COLUMN_URL = @json(route('leads.board-column'));
+
+function updateCount(col) {
+    const loaded = parseInt(col.dataset.loaded), total = parseInt(col.dataset.total);
+    document.getElementById('col-count-' + col.dataset.statusId).textContent =
+        loaded < total ? loaded + ' / ' + total : total;
+}
+
+async function loadMore(col) {
+    if (col.dataset.busy === '1') return;
+    if (parseInt(col.dataset.loaded) >= parseInt(col.dataset.total)) return;
+    col.dataset.busy = '1';
+
+    const loader = document.createElement('div');
+    loader.className = 'text-center text-secondary small py-2';
+    loader.textContent = 'Loading...';
+    col.appendChild(loader);
+
+    try {
+        const params = new URLSearchParams(location.search);
+        params.set('status_id', col.dataset.statusId);
+        params.set('offset', col.dataset.loaded);
+
+        const res  = await fetch(COLUMN_URL + '?' + params.toString(), { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+
+        loader.remove();
+        const tmp = document.createElement('div');
+        tmp.innerHTML = data.html;
+        tmp.querySelectorAll('.kanban-card').forEach(card => {
+            // skip cards already in the column (e.g. dropped there by the user)
+            if (!col.querySelector('[data-lead-id="' + card.dataset.leadId + '"]')) col.appendChild(card);
+        });
+
+        col.dataset.loaded = parseInt(col.dataset.loaded) + data.count;
+        col.dataset.total  = data.total;
+        updateCount(col);
+    } catch (e) {
+        loader.remove();
+    } finally {
+        col.dataset.busy = '0';
+    }
+}
+
+document.querySelectorAll('.kanban-cards').forEach(col => {
+    col.addEventListener('scroll', () => {
+        if (col.scrollTop + col.clientHeight >= col.scrollHeight - 80) loadMore(col);
+    });
+
+    new Sortable(col, {
+        group: 'leads-kanban',
+        animation: 150,
+        onEnd: function (evt) {
+            if (evt.from === evt.to) return;
+            const leadId = evt.item.dataset.leadId;
+            const newStatusId = evt.to.dataset.statusId;
+
+            fetch(`/leads/${leadId}/status`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({ lead_status_id: newStatusId, note: 'Moved on Kanban Board' })
+            }).then(r => r.json()).then(data => {
+                if (data.ok) {
+                    [[evt.from, -1], [evt.to, 1]].forEach(([c, d]) => {
+                        c.dataset.loaded = parseInt(c.dataset.loaded) + d;
+                        c.dataset.total  = parseInt(c.dataset.total) + d;
+                        updateCount(c);
+                    });
+                } else {
+                    alert('Failed to update status.');
+                    location.reload();
+                }
+            }).catch(() => location.reload());
+        }
+    });
+
+    // if the first page doesn't fill the column, there is nothing to scroll: load more now
+    if (col.scrollHeight <= col.clientHeight) loadMore(col);
+});
+</script>
+<!-- <script>
 document.querySelectorAll('.kanban-cards').forEach(col => {
     new Sortable(col, {
         group: 'leads-kanban',
@@ -372,7 +486,7 @@ document.querySelectorAll('.kanban-cards').forEach(col => {
         }
     });
 });
-</script>
+</script> -->
 @else
 <script>
 const selectAll = document.getElementById('selectAll');
