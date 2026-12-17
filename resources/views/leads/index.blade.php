@@ -338,6 +338,9 @@
                             <td class="small text-secondary">
                                 {{ $lead->updated_at->format('d M Y, H:i') }}
                             </td>
+                            <!-- <td class="small text-secondary">
+                                {{ $lead->updated_at->timezone('Asia/Kolkata')->format('d M Y, H:i') }}
+                            </td> -->
                             <td>
                                 <a href="{{ route('leads.show', $lead) }}" class="btn btn-sm btn-outline-primary">Details</a>
                             </td>

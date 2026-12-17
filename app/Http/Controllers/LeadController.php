@@ -586,8 +586,8 @@ class LeadController extends Controller
 
         $push->send(
             $receiver->device_push_token,
-            'New Lead Assigned',
-            "{$lead->client_name} ({$lead->lead_code})",
+            '🔔 New Lead Assigned',
+            "{$lead->client_name} ({$lead->lead_code})\n{$lead->property_type} - {$lead->preferred_location}",
             ['type' => 'new_lead', 'lead_id' => $lead->id]
         );
     }

@@ -19,9 +19,9 @@
                     <div class="col-md-4">
                         <label class="form-label small required">Duplicate Phone Rule</label>
                         <select name="duplicate_phone_rule" class="form-select form-select-sm">
-                            <option value="flag" {{ $settings['duplicate_phone_rule'] === 'flag' ? 'selected' : '' }}>Import & Flag as Duplicate</option>
-                            <option value="skip" {{ $settings['duplicate_phone_rule'] === 'skip' ? 'selected' : '' }}>Block / Skip Duplicate</option>
-                            <option value="update" {{ $settings['duplicate_phone_rule'] === 'update' ? 'selected' : '' }}>Update Existing Lead</option>
+                            <option value="flag" {{ $settings['duplicate_phone_rule'] == 'flag' ? 'selected' : '' }}>Import & Flag as Duplicate</option>
+                            <option value="skip" {{ $settings['duplicate_phone_rule'] == 'skip' ? 'selected' : '' }}>Block / Skip Duplicate</option>
+                            <option value="update" {{ $settings['duplicate_phone_rule'] == 'update' ? 'selected' : '' }}>Update Existing Lead</option>
                         </select>
                     </div>
                     <div class="col-md-4 d-flex align-items-end">

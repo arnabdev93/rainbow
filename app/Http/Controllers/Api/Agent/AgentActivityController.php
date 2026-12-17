@@ -66,13 +66,14 @@ class AgentActivityController extends Controller
         /** @var User $agent */
         $agent = $request->user();
         abort_unless((int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this lead.');
+        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this lead.');
+        // jodi manager login koreu follow up korte chai
 
         $validated = $request->validate([
             'due_at' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:500'],
             'tag' => ['nullable', Rule::in(['Hot', 'Warm', 'Cold', 'Agent'])],
         ]);
-
         $followUp = FollowUp::create([
             'lead_id' => $lead->id,
             'agent_id' => $agent->id,
@@ -108,6 +109,9 @@ class AgentActivityController extends Controller
         $agent = $request->user();
         $lead = $followUp->lead;
         abort_unless($lead && (int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this follow-up.');
+        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this follow-up.');
+        // jodi manager login koreu follow up korte chai
+
 
         $validated = $request->validate([
             'action' => ['required', 'in:done,reschedule'],
@@ -138,8 +142,9 @@ class AgentActivityController extends Controller
             'completed_at' => null,
             'note' => $validated['note'] ?? $followUp->note,
         ]);
+        //new
         $followUp->forceFill(['reminder_sent_at' => null])->save();
-
+        //
         $fresh = $followUp->fresh('lead.status');
 
         LeadLogService::record(
@@ -211,13 +216,15 @@ class AgentActivityController extends Controller
         /** @var User $agent */
         $agent = $request->user();
         abort_unless((int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this lead.');
+        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this lead.');
+        // jodi manager login koreu meeting create korte chai
+
 
         $validated = $request->validate([
             'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'scheduled_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-
         $visit = SiteVisit::create([
             'lead_id' => $lead->id,
             'project_id' => $validated['project_id'] ?? $lead->project_id,
@@ -255,6 +262,8 @@ class AgentActivityController extends Controller
         $agent = $request->user();
         $lead = $siteVisit->lead;
         abort_unless($lead && (int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this site visit.');
+        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this site visit.');
+        //jodi manager login koreu meeting create korte chai
 
         $validated = $request->validate([
             'status' => ['required', 'in:scheduled,done,missed,canceled'],
@@ -262,7 +271,6 @@ class AgentActivityController extends Controller
             'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
-
         $oldStatus = $siteVisit->status;
         $siteVisit->update([
             'status' => $validated['status'],
@@ -272,7 +280,9 @@ class AgentActivityController extends Controller
                 : $siteVisit->project_id,
             'notes' => $validated['notes'] ?? $siteVisit->notes,
         ]);
-
+        if ($siteVisit->wasChanged('scheduled_at')) {
+            $siteVisit->forceFill(['reminder_sent_at' => null])->save();
+        }
         LeadLogService::record(
             $lead,
             'site_visit_' . $validated['status'],
@@ -449,4 +459,9 @@ class AgentActivityController extends Controller
             'updated_at' => $visit->updated_at?->toIso8601String(),
         ];
     }
+    // jodi manager login koreu f0llowsup/ meeting create korte chai
+    // protected function canAccessLead(User $user, ?Lead $lead): bool
+    // {
+    //     return $lead && Lead::visibleTo($user)->whereKey($lead->id)->exists();
+    // }
 }
