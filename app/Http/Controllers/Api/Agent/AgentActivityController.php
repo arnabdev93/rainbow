@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Agent;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\Agent\Concerns\ScopesLeadsByRole;
 use App\Models\CallLog;
 use App\Models\FollowUp;
 use App\Models\Lead;
@@ -18,12 +19,13 @@ use Illuminate\Validation\Rule;
 
 class AgentActivityController extends Controller
 {
+    use ScopesLeadsByRole;
+
     public function followUps(Request $request): JsonResponse
     {
         /** @var User $agent */
         $agent = $request->user();
-        // $agentLeadIds = Lead::where('agent_id', $agent->id)->pluck('id');
-        $agentLeadIds = Lead::where('agent_id', $agent->id)
+        $agentLeadIds = $this->scopedLeads($request, null)
             ->whereHas('status', fn ($q) => $q->whereNotIn('code', ['NOT_INTERESTED', 'LOST']))
             ->pluck('id');
 
@@ -65,18 +67,17 @@ class AgentActivityController extends Controller
     {
         /** @var User $agent */
         $agent = $request->user();
-        abort_unless((int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this lead.');
-        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this lead.');
-        // jodi manager login koreu follow up korte chai
+        $this->authorizeLeadOwnership($agent, $lead);
 
         $validated = $request->validate([
             'due_at' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:500'],
             'tag' => ['nullable', Rule::in(['Hot', 'Warm', 'Cold', 'Agent'])],
         ]);
+
         $followUp = FollowUp::create([
             'lead_id' => $lead->id,
-            'agent_id' => $agent->id,
+            'agent_id' => $lead->agent_id ?? $agent->id,
             'created_by' => $agent->id,
             'due_at' => $validated['due_at'],
             'status' => FollowUp::STATUS_OPEN,
@@ -108,10 +109,8 @@ class AgentActivityController extends Controller
         /** @var User $agent */
         $agent = $request->user();
         $lead = $followUp->lead;
-        abort_unless($lead && (int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this follow-up.');
-        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this follow-up.');
-        // jodi manager login koreu follow up korte chai
-
+        abort_unless($lead, 404);
+        $this->authorizeLeadOwnership($agent, $lead);
 
         $validated = $request->validate([
             'action' => ['required', 'in:done,reschedule'],
@@ -142,9 +141,7 @@ class AgentActivityController extends Controller
             'completed_at' => null,
             'note' => $validated['note'] ?? $followUp->note,
         ]);
-        //new
-        $followUp->forceFill(['reminder_sent_at' => null])->save();
-        //
+
         $fresh = $followUp->fresh('lead.status');
 
         LeadLogService::record(
@@ -168,8 +165,7 @@ class AgentActivityController extends Controller
     {
         /** @var User $agent */
         $agent = $request->user();
-        // $agentLeadIds = Lead::where('agent_id', $agent->id)->pluck('id');
-        $agentLeadIds = Lead::where('agent_id', $agent->id)
+        $agentLeadIds = $this->scopedLeads($request, null)
         ->whereHas('status', fn ($q) => $q->whereNotIn('code', ['NOT_INTERESTED', 'LOST']))
         ->pluck('id');
 
@@ -215,20 +211,18 @@ class AgentActivityController extends Controller
     {
         /** @var User $agent */
         $agent = $request->user();
-        abort_unless((int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this lead.');
-        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this lead.');
-        // jodi manager login koreu meeting create korte chai
-
+        $this->authorizeLeadOwnership($agent, $lead);
 
         $validated = $request->validate([
             'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'scheduled_at' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
+
         $visit = SiteVisit::create([
             'lead_id' => $lead->id,
             'project_id' => $validated['project_id'] ?? $lead->project_id,
-            'agent_id' => $agent->id,
+            'agent_id' => $lead->agent_id ?? $agent->id,
             'scheduled_at' => $validated['scheduled_at'],
             'status' => SiteVisit::STATUS_SCHEDULED,
             'notes' => $validated['notes'] ?? null,
@@ -261,9 +255,8 @@ class AgentActivityController extends Controller
         /** @var User $agent */
         $agent = $request->user();
         $lead = $siteVisit->lead;
-        abort_unless($lead && (int) $lead->agent_id === (int) $agent->id, 403, 'You do not have access to this site visit.');
-        // abort_unless($this->canAccessLead($agent, $lead), 403, 'You do not have access to this site visit.');
-        //jodi manager login koreu meeting create korte chai
+        abort_unless($lead, 404);
+        $this->authorizeLeadOwnership($agent, $lead);
 
         $validated = $request->validate([
             'status' => ['required', 'in:scheduled,done,missed,canceled'],
@@ -271,6 +264,7 @@ class AgentActivityController extends Controller
             'project_id' => ['nullable', 'integer', 'exists:projects,id'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
+
         $oldStatus = $siteVisit->status;
         $siteVisit->update([
             'status' => $validated['status'],
@@ -320,7 +314,13 @@ class AgentActivityController extends Controller
         $period = $request->input('period', 'today');
         [$start, $end] = $this->resolvePeriodRange($period, $request->input('date_from'), $request->input('date_to'));
 
-        $callsQuery = CallLog::where('agent_id', $agent->id)->whereBetween('call_time', [$start, $end]);
+        // Agent: own calls. Manager: calls on their leads, or one agent's calls when selected.
+        $calls = fn () => $agent->isManager()
+            ? CallLog::whereIn('lead_id', $this->scopedLeads($request, null)->select('id'))
+                ->when($this->selectedAgentId($request), fn ($q, $id) => $q->where('agent_id', $id))
+            : CallLog::where('agent_id', $agent->id);
+
+        $callsQuery = $calls()->whereBetween('call_time', [$start, $end]);
         $callsLogged = (clone $callsQuery)->count();
         $connectedCalls = (clone $callsQuery)->where('outcome', 'connected')->count();
         $outcomeCounts = [
@@ -330,7 +330,7 @@ class AgentActivityController extends Controller
             'wrong_number' => (clone $callsQuery)->where('outcome', 'wrong_number')->count(),
         ];
 
-        $agentLeadIds = Lead::where('agent_id', $agent->id)->pluck('id');
+        $agentLeadIds = $this->scopedLeads($request, null)->pluck('id');
 
         $followUpsDone = FollowUp::whereIn('lead_id', $agentLeadIds)
             ->where('status', FollowUp::STATUS_DONE)
@@ -340,17 +340,17 @@ class AgentActivityController extends Controller
         $followUpsOverdue = FollowUp::whereIn('lead_id', $agentLeadIds)->overdue()->count();
         $followUpsDueToday = FollowUp::whereIn('lead_id', $agentLeadIds)->dueToday()->count();
 
-        $leadsAssigned = Lead::where('agent_id', $agent->id)
+        $leadsAssigned = $this->scopedLeads($request)
             ->whereBetween('created_at', [$start, $end])
             ->count();
 
-        $leadsContacted = CallLog::where('agent_id', $agent->id)
+        $leadsContacted = $calls()
             ->whereBetween('call_time', [$start, $end])
             ->distinct('lead_id')
             ->count('lead_id');
 
         $wonStatusIds = LeadStatus::where('type', LeadStatus::TYPE_WON)->pluck('id');
-        $conversionsBooked = Lead::where('agent_id', $agent->id)
+        $conversionsBooked = $this->scopedLeads($request)
             ->whereIn('lead_status_id', $wonStatusIds)
             ->whereBetween('updated_at', [$start, $end])
             ->count();
@@ -365,7 +365,7 @@ class AgentActivityController extends Controller
             ->whereBetween('updated_at', [$start, $end])
             ->count();
 
-        $pendingCallUpdates = Lead::where('agent_id', $agent->id)
+        $pendingCallUpdates = $this->scopedLeads($request)
             ->where('pending_call_update', true)
             ->count();
 
@@ -374,13 +374,14 @@ class AgentActivityController extends Controller
             'code' => $s->code,
             'name' => $s->name,
             'color' => $s->color,
-            'count' => Lead::where('agent_id', $agent->id)->where('lead_status_id', $s->id)->count(),
+            'count' => $this->scopedLeads($request)->where('lead_status_id', $s->id)->count(),
         ])->values();
 
         return response()->json([
             'success' => true,
             'data' => [
                 'period' => $period,
+                'agent_id' => $this->selectedAgentId($request),
                 'date_from' => $start->toIso8601String(),
                 'date_to' => $end->toIso8601String(),
                 'calls_logged' => $callsLogged,
@@ -422,6 +423,7 @@ class AgentActivityController extends Controller
             'lead' => $followUp->lead ? [
                 'id' => $followUp->lead->id,
                 'lead_code' => $followUp->lead->lead_code,
+                'record_type' => $followUp->lead->record_type,
                 'client_name' => $followUp->lead->client_name,
                 'phone' => $followUp->lead->phone,
                 'status' => $followUp->lead->status?->name,
@@ -443,6 +445,7 @@ class AgentActivityController extends Controller
             'lead' => $visit->lead ? [
                 'id' => $visit->lead->id,
                 'lead_code' => $visit->lead->lead_code,
+                'record_type' => $visit->lead->record_type,
                 'client_name' => $visit->lead->client_name,
                 'phone' => $visit->lead->phone,
                 'status' => $visit->lead->status?->name,
@@ -459,9 +462,4 @@ class AgentActivityController extends Controller
             'updated_at' => $visit->updated_at?->toIso8601String(),
         ];
     }
-    // jodi manager login koreu f0llowsup/ meeting create korte chai
-    // protected function canAccessLead(User $user, ?Lead $lead): bool
-    // {
-    //     return $lead && Lead::visibleTo($user)->whereKey($lead->id)->exists();
-    // }
 }
