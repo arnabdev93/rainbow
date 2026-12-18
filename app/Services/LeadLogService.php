@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Lead;
+use App\Models\LeadDocument;
 use App\Models\LeadLog;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,8 @@ class LeadLogService
         ?string $newValue = null,
         ?string $note = null,
         ?User $actor = null,
-        bool $alsoAudit = true
+        bool $alsoAudit = true,
+        ?LeadDocument $document = null
     ): LeadLog {
         $user = $actor ?? Auth::user();
 
@@ -26,6 +28,8 @@ class LeadLogService
             'old_value' => $oldValue,
             'new_value' => $newValue,
             'note' => $note,
+            'document_path' => $document?->storage_path,
+            'document_name' => $document?->original_name,
             'performed_by' => $user?->id,
             'performed_by_name' => $user?->name ?? 'System',
             'performed_role' => $user?->roleLabel() ?? 'System',

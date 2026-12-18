@@ -4,18 +4,96 @@
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') — {{ \App\Models\CrmSetting::getValue('company_name', 'TPD Properties') }} CRM</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/rainbow-logo.png') }}">
+    <title>@yield('title', 'Dashboard') — {{ \App\Models\CrmSetting::getValue('company_name', 'Rainbow Properties') }} CRM</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta21/dist/css/tabler.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
     <style>
         :root {
             --tblr-font-sans-serif: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --tblr-primary: #206bc4;
+            --rp-gold: #B78E2D;
+            --rp-gold-dark: #9A7420;
+            --rp-gold-light: #FBF6EA;
+            --rp-gold-soft: #E5D29F;
+            --rp-obsidian: #161411;
+            --rp-obsidian-hover: #24201A;
+            --tblr-primary: #B78E2D;
+            --tblr-primary-rgb: 183, 142, 45;
+            --tblr-primary-darken: #9A7420;
+            --tblr-primary-lt: #FBF6EA;
+            --tblr-link-color: #9A7420;
+            --tblr-link-hover-color: #7A5B16;
+            --tblr-body-bg: #FAF8F4;
+        }
+        body {
+            background-color: var(--tblr-body-bg);
+        }
+        .navbar-vertical[data-bs-theme="dark"] {
+            background: linear-gradient(180deg, #161411 0%, #1E1A14 100%) !important;
+            border-right: 1px solid rgba(183, 142, 45, 0.22);
+        }
+        .navbar-vertical[data-bs-theme="dark"] .nav-link {
+            color: #D6CFC2;
+            border-left: 3px solid transparent;
+            transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+        }
+        .navbar-vertical[data-bs-theme="dark"] .nav-link:hover {
+            background-color: rgba(183, 142, 45, 0.10);
+            color: #F3D98B;
+        }
+        .navbar-vertical[data-bs-theme="dark"] .nav-link.active {
+            background-color: rgba(183, 142, 45, 0.18);
+            border-left-color: var(--rp-gold);
+            color: #F3D98B;
+            font-weight: 600;
+        }
+        .navbar-vertical[data-bs-theme="dark"] .nav-link.active .nav-link-icon {
+            color: var(--rp-gold);
+        }
+        .btn-primary {
+            --tblr-btn-bg: var(--rp-gold);
+            --tblr-btn-border-color: var(--rp-gold);
+            --tblr-btn-hover-bg: var(--rp-gold-dark);
+            --tblr-btn-hover-border-color: var(--rp-gold-dark);
+            --tblr-btn-active-bg: #846218;
+            --tblr-btn-active-border-color: #846218;
+            --tblr-btn-color: #ffffff;
+        }
+        .btn-outline-primary {
+            --tblr-btn-color: var(--rp-gold-dark);
+            --tblr-btn-border-color: var(--rp-gold);
+            --tblr-btn-hover-bg: var(--rp-gold);
+            --tblr-btn-hover-border-color: var(--rp-gold);
+            --tblr-btn-hover-color: #ffffff;
+        }
+        .bg-primary {
+            background-color: var(--rp-gold) !important;
+        }
+        .bg-primary-lt {
+            background-color: var(--rp-gold-light) !important;
+            color: var(--rp-gold-dark) !important;
+        }
+        .text-primary {
+            color: var(--rp-gold-dark) !important;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--rp-gold);
+            box-shadow: 0 0 0 0.25rem rgba(183, 142, 45, 0.20);
+        }
+        .page-pretitle {
+            color: var(--rp-gold-dark);
         }
         .sidebar-brand {
             font-weight: 700;
             letter-spacing: -0.02em;
             font-size: 1.15rem;
+        }
+        .sidebar-logo {
+            height: 36px;
+            width: auto;
+            max-width: 195px;
+            object-fit: contain;
         }
         .kanban-board {
             display: flex;
@@ -71,7 +149,7 @@
             width: 12px;
             height: 12px;
             border-radius: 50%;
-            background: #206bc4;
+            background: #B78E2D;
             border: 2px solid #fff;
         }
         .status-pill {
@@ -93,8 +171,57 @@
         }
         .clickable-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(32, 107, 196, .12);
+            box-shadow: 0 6px 16px rgba(183, 142, 45, .18);
         }
+        /*For Select2 custom css - START*/
+            /* box: same size as .form-control-sm */
+            .ts-wrapper { padding: 0; border: 0; background: none; box-shadow: none; }
+            .ts-wrapper .ts-control {
+                min-height: 31px;
+                padding: 0 .5rem;
+                font-size: .875rem;
+                border: 1px solid #dadfe5;
+                border-radius: 4px;
+                box-shadow: none;
+                background-color: #fff;
+                flex-wrap: nowrap;
+                align-items: center;
+            }
+            .ts-wrapper.single .ts-control { height: 31px; padding-right: 1.75rem; }
+            .ts-wrapper.focus .ts-control {
+                border-color: #B78E2D;
+                box-shadow: 0 0 0 .2rem rgba(183, 142, 45, .20);
+            }
+            .ts-control > input { font-size: .875rem; margin: 0 !important; padding: 0 !important; }
+
+            /* multi-select chips */
+            .ts-wrapper.multi .ts-control { overflow-x: auto; padding-right: 1.75rem; }
+            .ts-wrapper.multi .ts-control > div {
+                background: #FBF6EA; color: #9A7420;
+                border: 1px solid #E5D29F; border-radius: 3px;
+                margin: 0 3px 0 0; padding: 0 .35rem;
+                font-size: .8rem; line-height: 20px; white-space: nowrap;
+            }
+            /* arrow for multi (single already has one from the theme) */
+            .ts-wrapper.multi .ts-control::after {
+                content: ""; position: absolute; right: .6rem; top: 50%;
+                width: .4rem; height: .4rem; margin-top: -.35rem;
+                border-right: 1.5px solid #8a94a6; border-bottom: 1.5px solid #8a94a6;
+                transform: rotate(45deg); pointer-events: none;
+            }
+
+            /* dropdown list: solid white, above everything */
+            .ts-dropdown {
+                z-index: 2000;
+                background: #fff !important;
+                font-size: .85rem;
+                border: 1px solid #dadfe5;
+                border-radius: 4px;
+                box-shadow: 0 6px 18px rgba(22, 20, 17, .15);
+            }
+            .ts-dropdown .option { padding: .25rem .6rem; background: #fff; }
+            .ts-dropdown .option.active { background: #FBF6EA; color: #9A7420; }
+        /*For Select2 custom css - END*/
     </style>
     @stack('styles')
 </head>
@@ -106,10 +233,9 @@
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#sidebar-menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            <h1 class="navbar-brand navbar-brand-autodark py-2">
-                <a href="{{ route('dashboard') }}" class="d-flex align-items-center gap-2 text-decoration-none text-white sidebar-brand">
-                    <span class="avatar avatar-sm bg-primary text-white rounded">TPD</span>
-                    <span>TPD CRM</span>
+            <h1 class="navbar-brand navbar-brand-autodark py-3">
+                <a href="{{ route('dashboard') }}" class="d-flex align-items-center text-decoration-none sidebar-brand" title="Rainbow Properties">
+                    <img src="{{ asset('images/rainbow-logo.png') }}" alt="Rainbow Properties" class="sidebar-logo">
                 </a>
             </h1>
 
@@ -130,19 +256,19 @@
                         </a>
                     </li>
 
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('follow-ups.*') ? 'active' : '' }}" href="{{ route('follow-ups.index') }}">
-                            <span class="nav-link-icon"><i class="ti ti-bell-ringing"></i></span>
-                            <span class="nav-link-title">Follow-Up Reminders</span>
-                        </a>
-                    </li>
+                    <!--<li class="nav-item">-->
+                    <!--    <a class="nav-link {{ request()->routeIs('follow-ups.*') ? 'active' : '' }}" href="{{ route('follow-ups.index') }}">-->
+                    <!--        <span class="nav-link-icon"><i class="ti ti-bell-ringing"></i></span>-->
+                    <!--        <span class="nav-link-title">Follow-Up Reminders</span>-->
+                    <!--    </a>-->
+                    <!--</li>-->
 
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('site-visits.*') ? 'active' : '' }}" href="{{ route('site-visits.index') }}">
-                            <span class="nav-link-icon"><i class="ti ti-building-estate"></i></span>
-                            <span class="nav-link-title">Site Visits</span>
-                        </a>
-                    </li>
+                    <!--<li class="nav-item">-->
+                    <!--    <a class="nav-link {{ request()->routeIs('site-visits.*') ? 'active' : '' }}" href="{{ route('site-visits.index') }}">-->
+                    <!--        <span class="nav-link-icon"><i class="ti ti-building-estate"></i></span>-->
+                    <!--        <span class="nav-link-title">Site Visits</span>-->
+                    <!--    </a>-->
+                    <!--</li>-->
 
                     <li class="nav-item">
                         <a class="nav-link {{ request()->routeIs('clients.*') ? 'active' : '' }}" href="{{ route('clients.index') }}">
@@ -184,10 +310,24 @@
                             </a>
                         </li>
                     @endif
+                    @if($u->isSuperAdmin() || $u->isManager())
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('user-data.*') ? 'active' : '' }}" href="{{ route('user-data.index') }}">
+                                <span class="nav-link-icon"><i class="ti ti-database-import"></i></span>
+                                <span class="nav-link-title">My Data</span>
+                            </a>
+                        </li>
+                    @endif
 
                     @if($u->isSuperAdmin())
                         <li class="nav-item mt-3">
                             <div class="px-3 text-uppercase text-secondary small fw-bold mb-1">Admin Configuration</div>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('adsets.*') ? 'active' : '' }}" href="{{ route('adsets.index') }}">
+                                <span class="nav-link-icon"><i class="ti ti-ad-2"></i></span>
+                                <span class="nav-link-title">Ad Sets</span>
+                            </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('settings.meta') ? 'active' : '' }}" href="{{ route('settings.meta') }}">
@@ -195,12 +335,14 @@
                                 <span class="nav-link-title">Meta Ads & CAPI</span>
                             </a>
                         </li>
+                        {{--
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('settings.statuses.*') ? 'active' : '' }}" href="{{ route('settings.statuses.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-tags"></i></span>
                                 <span class="nav-link-title">Lead Statuses</span>
                             </a>
                         </li>
+                        --}}
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('settings.general') ? 'active' : '' }}" href="{{ route('settings.general') }}">
                                 <span class="nav-link-icon"><i class="ti ti-settings"></i></span>
@@ -246,7 +388,7 @@
             <div class="collapse navbar-collapse">
                 <span class="text-secondary small">
                     <i class="ti ti-brand-meta text-primary me-1"></i>
-                    {{ \App\Models\CrmSetting::getValue('company_name', 'TPD Properties') }} — Real Estate Lead & Meta CAPI CRM
+                    {{ \App\Models\CrmSetting::getValue('company_name', 'Rainbow Properties') }} — Real Estate Lead & Meta CAPI CRM
                 </span>
             </div>
         </div>
@@ -258,7 +400,7 @@
             <div class="container-xl">
                 <div class="row g-2 align-items-center">
                     <div class="col">
-                        <div class="page-pretitle">@yield('pretitle', 'TPD CRM')</div>
+                        <div class="page-pretitle">@yield('pretitle', 'Rainbow Properties')</div>
                         <h2 class="page-title">@yield('title', 'Dashboard')</h2>
                     </div>
                     <div class="col-auto ms-auto d-print-none">
@@ -316,7 +458,7 @@
         <footer class="footer footer-transparent d-print-none py-3">
             <div class="container-xl">
                 <div class="text-secondary small d-flex justify-content-between">
-                    <span>© {{ date('Y') }} {{ \App\Models\CrmSetting::getValue('company_name', 'TPD Properties') }} CRM</span>
+                    <span>© {{ date('Y') }} {{ \App\Models\CrmSetting::getValue('company_name', 'Rainbow Properties') }} CRM</span>
                     <span>Meta Lead Ads + Conversions API (CAPI) Ready</span>
                 </div>
             </div>
@@ -325,6 +467,17 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta21/dist/js/tabler.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+<script>
+document.querySelectorAll('select.js-select').forEach(el => {
+    new TomSelect(el, {
+        allowEmptyOption: true,          // keeps the "All ..." option selectable
+        maxOptions: null,                // don't cap the list
+        dropdownParent: 'body',
+        plugins: el.multiple ? ['remove_button'] : [],
+    });
+});
+</script>
 @stack('scripts')
 </body>
 </html>

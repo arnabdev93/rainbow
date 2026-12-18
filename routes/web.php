@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AdSetController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientController;
@@ -14,6 +15,9 @@ use App\Http\Controllers\MetaWebhookController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\UserDataController;
+// Swagger UI convenience alias
+Route::redirect('/api-docs', '/api/docs');
 
 // Meta Lead Ads Webhook Endpoint (GET verification + POST incoming leads)
 Route::get('/webhooks/meta-leads', [MetaWebhookController::class, 'verify'])->name('webhooks.meta.verify');
@@ -34,7 +38,7 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
 
     // Dashboard
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-
+    Route::get('/dashboard/agents/{agent}/calls', [DashboardController::class, 'agentCalls'])->name('dashboard.agent-calls');
     // Managers (Super Admin or Manager with manage_managers)
     Route::middleware('perm:manage_managers')->prefix('managers')->name('managers.')->group(function () {
         Route::get('/', [ManagerController::class, 'index'])->name('index');
@@ -61,6 +65,8 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
     // Lead Management
     Route::prefix('leads')->name('leads.')->group(function () {
         Route::get('/', [LeadController::class, 'index'])->name('index');
+        Route::get('/board-index', [LeadController::class, 'boardIndex'])->name('board-index');
+        Route::get('board-column', [LeadController::class, 'boardColumn'])->name('board-column');
         Route::get('/create', [LeadController::class, 'create'])->name('create');
         Route::post('/', [LeadController::class, 'store'])->name('store');
         Route::post('/bulk-action', [LeadController::class, 'bulkAction'])->name('bulk-action');
@@ -79,14 +85,21 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
         Route::post('/{lead}/assignment', [LeadController::class, 'updateAssignment'])->name('assignment');
         Route::post('/{lead}/notes', [LeadController::class, 'addNote'])->name('notes');
         Route::post('/{lead}/tags', [LeadController::class, 'updateTags'])->name('tags');
-
+        Route::get('/{lead}/logs/{log}/document', [LeadController::class, 'downloadLogDocument'])->name('logs.document');
         // Lead Activities
         Route::post('/{lead}/calls', [ActivityController::class, 'storeCall'])->name('calls.store');
         Route::post('/{lead}/follow-ups', [ActivityController::class, 'storeFollowUp'])->name('follow-ups.store');
         Route::post('/{lead}/site-visits', [ActivityController::class, 'storeSiteVisit'])->name('site-visits.store');
         Route::post('/{lead}/convert', [ClientController::class, 'convertFromLead'])->name('convert');
     });
-
+    Route::middleware('role:super_admin,manager')->prefix('my-data')->name('user-data.')->group(function () {
+        Route::get('/', [UserDataController::class, 'index'])->name('index');
+        Route::get('/template', [UserDataController::class, 'downloadTemplate'])->name('template');
+        Route::post('/preview', [UserDataController::class, 'preview'])->name('preview');
+        Route::post('/confirm', [UserDataController::class, 'confirm'])->name('confirm');
+        Route::post('/cancel', [UserDataController::class, 'cancel'])->name('cancel');
+        Route::get('/errors/{importJob}', [UserDataController::class, 'downloadErrors'])->name('errors');
+    });
     // Follow-Ups & Site Visits Modules
     Route::get('/follow-ups', [ActivityController::class, 'followUps'])->name('follow-ups.index');
     Route::post('/follow-ups/{followUp}', [ActivityController::class, 'updateFollowUp'])->name('follow-ups.update');
@@ -113,6 +126,19 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
     // Audit Trail (Super Admin sees all, Manager sees own team)
     Route::middleware('role:super_admin,manager')->get('/audit-trail', [SettingsController::class, 'auditTrail'])->name('audit.index');
 
+    // Ad Sets: Meta sync, manual CRUD, manager assignment (Super Admin only)
+    Route::middleware('role:super_admin')->prefix('adsets')->name('adsets.')->group(function () {
+        Route::get('/', [AdSetController::class, 'index'])->name('index');
+        Route::get('/create', [AdSetController::class, 'create'])->name('create');
+        Route::post('/', [AdSetController::class, 'store'])->name('store');
+        Route::post('/sync', [AdSetController::class, 'sync'])->name('sync');
+        Route::get('/{adSet}/edit', [AdSetController::class, 'edit'])->name('edit');
+        Route::put('/{adSet}', [AdSetController::class, 'update'])->name('update');
+        Route::post('/{adSet}/assign', [AdSetController::class, 'assign'])->name('assign');
+        Route::post('/{adSet}/toggle-auto-assign', [AdSetController::class, 'toggleAutoAssign'])->name('toggle-auto-assign');
+        Route::delete('/{adSet}', [AdSetController::class, 'destroy'])->name('destroy');
+    });
+
     // Admin Settings (Super Admin only)
     Route::middleware('role:super_admin')->prefix('settings')->name('settings.')->group(function () {
         Route::get('/', [SettingsController::class, 'index'])->name('general');
@@ -136,10 +162,10 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
         Route::post('/meta/capi/{capiEventLog}/retry', [MetaWebhookController::class, 'retryCapi'])->name('meta.capi.retry');
 
         // Lead Status Management (CFG-FR-7 to CFG-FR-19)
-        Route::get('/statuses', [LeadStatusController::class, 'index'])->name('statuses.index');
-        Route::post('/statuses', [LeadStatusController::class, 'store'])->name('statuses.store');
-        Route::put('/statuses/{leadStatus}', [LeadStatusController::class, 'update'])->name('statuses.update');
-        Route::post('/statuses/{leadStatus}/toggle', [LeadStatusController::class, 'toggleActive'])->name('statuses.toggle');
-        Route::post('/statuses/reorder', [LeadStatusController::class, 'reorder'])->name('statuses.reorder');
+        // Route::get('/statuses', [LeadStatusController::class, 'index'])->name('statuses.index');
+        // Route::post('/statuses', [LeadStatusController::class, 'store'])->name('statuses.store');
+        // Route::put('/statuses/{leadStatus}', [LeadStatusController::class, 'update'])->name('statuses.update');
+        // Route::post('/statuses/{leadStatus}/toggle', [LeadStatusController::class, 'toggleActive'])->name('statuses.toggle');
+        // Route::post('/statuses/reorder', [LeadStatusController::class, 'reorder'])->name('statuses.reorder');
     });
 });

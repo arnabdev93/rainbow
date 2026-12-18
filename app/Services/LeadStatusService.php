@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Lead;
+use App\Models\LeadDocument;
 use App\Models\LeadStatus;
 use App\Models\User;
 
@@ -12,7 +13,7 @@ class LeadStatusService
         protected MetaCapiService $capiService
     ) {}
 
-    public function changeStatus(Lead $lead, LeadStatus $newStatus, ?User $actor = null, ?string $note = null): Lead
+    public function changeStatus(Lead $lead, LeadStatus $newStatus, ?User $actor = null, ?string $note = null, ?LeadDocument $document = null): Lead
     {
         $oldStatus = $lead->status;
 
@@ -30,7 +31,8 @@ class LeadStatusService
             oldValue: $oldStatus?->name ?? 'None',
             newValue: $newStatus->name,
             note: $note,
-            actor: $actor
+            actor: $actor,
+            document: $document
         );
 
         // Automatically feed back to Meta CAPI if lead came from Meta and status maps to an event

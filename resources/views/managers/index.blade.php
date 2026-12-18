@@ -87,12 +87,25 @@
                         <td class="text-end">
                             <div class="btn-list flex-nowrap justify-content-end">
                                 <a href="{{ route('managers.edit', $m) }}" class="btn btn-sm btn-outline-primary">EDIT</a>
+                                <form method="POST" action="{{ route('managers.toggle-block', $m) }}"
+                                      data-confirm="{{ $m->isBlocked() ? 'This manager will regain panel access.' : 'This manager will lose panel access.' }}"
+                                      data-confirm-title="{{ $m->isBlocked() ? 'Unblock' : 'Block' }} {{ $m->name }}?"
+                                      data-confirm-ok="{{ $m->isBlocked() ? 'Yes, Unblock' : 'Yes, Block' }}"
+                                      data-confirm-icon="{{ $m->isBlocked() ? 'question' : 'warning' }}"
+                                      data-confirm-color="{{ $m->isBlocked() ? '#2fb344' : '#d63939' }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm {{ $m->isBlocked() ? 'btn-outline-success' : 'btn-outline-danger' }}">
+                                        {{ $m->isBlocked() ? 'UNBLOCK' : 'BLOCK' }}
+                                    </button>
+                                </form>
+                                {{--
                                 <form method="POST" action="{{ route('managers.toggle-block', $m) }}" onsubmit="return confirm('{{ $m->isBlocked() ? 'Unblock' : 'Block' }} manager {{ $m->name }}?')">
                                     @csrf
                                     <button type="submit" class="btn btn-sm {{ $m->isBlocked() ? 'btn-outline-success' : 'btn-outline-danger' }}">
                                         {{ $m->isBlocked() ? 'UNBLOCK' : 'BLOCK' }}
                                     </button>
                                 </form>
+                                --}}
                             </div>
                         </td>
                     </tr>
@@ -107,3 +120,35 @@
     @endif
 </div>
 @endsection
+@push('scripts')
+    <script src="https://cdn.jsdelivr.net/npm/notiflix@3.2.7/dist/notiflix-aio-3.2.7.min.js"></script>
+    <script>
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+
+        e.preventDefault();
+        Notiflix.Confirm.show(
+            form.dataset.confirmTitle || 'Are you sure?',
+            form.dataset.confirm || '',
+            form.dataset.confirmOk || 'Yes',
+            'Cancel',
+            function () {                       // OK clicked
+                form.dataset.confirmed = '1';
+                form.submit();
+            },
+            function () {},                     // Cancel clicked
+            {
+                width: '340px',
+                borderRadius: '12px',
+                titleColor: form.dataset.confirmColor || '#B78E2D',
+                okButtonBackground: form.dataset.confirmColor || '#B78E2D',
+                cancelButtonBackground: '#e9ecef',
+                cancelButtonColor: '#333',
+                backgroundColor: '#ffffff',
+                messageColor: '#555',
+            }
+        );
+    });
+    </script>
+@endpush

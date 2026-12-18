@@ -9,6 +9,7 @@ class ImportJob extends Model
 {
     protected $fillable = [
         'file_name',
+        'record_type',
         'uploaded_by',
         'total_rows',
         'success_rows',
@@ -21,6 +22,11 @@ class ImportJob extends Model
         return [
             'error_report' => 'array',
         ];
+    }
+
+    public function leads(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Lead::class, 'import_job_id');
     }
 
     public function uploader(): BelongsTo

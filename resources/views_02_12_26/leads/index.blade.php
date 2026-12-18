@@ -1,0 +1,367 @@
+@extends('layouts.app')
+
+@section('title', 'Lead Management')
+@section('pretitle', 'Pipeline')
+
+@section('actions')
+<div class="btn-list">
+    <div class="btn-group">
+        <a href="{{ route('leads.index', array_merge(request()->except('view', 'page'), ['view' => 'list'])) }}"
+           class="btn {{ $viewMode === 'list' ? 'btn-primary' : 'btn-outline-secondary' }}">
+            <i class="ti ti-list me-1"></i> List
+        </a>
+        <a href="{{ route('leads.index', array_merge(request()->except('view', 'page'), ['view' => 'board'])) }}"
+           class="btn {{ $viewMode === 'board' ? 'btn-primary' : 'btn-outline-secondary' }}">
+            <i class="ti ti-layout-kanban me-1"></i> Board
+        </a>
+    </div>
+
+    <a href="{{ route('reports.export', request()->query()) }}" class="btn btn-outline-success">
+        <i class="ti ti-file-spreadsheet me-1"></i> Export Excel
+    </a>
+
+    @if(!auth()->user()->isAgent())
+        <a href="{{ route('leads.import.index') }}" class="btn btn-outline-primary">
+            <i class="ti ti-upload me-1"></i> Bulk Import
+        </a>
+        <a href="{{ route('leads.create') }}" class="btn btn-primary">
+            <i class="ti ti-plus me-1"></i> Create New Lead
+        </a>
+    @endif
+</div>
+@endsection
+
+@section('content')
+<!-- Filters Card -->
+<div class="card mb-3">
+    <div class="card-body py-3">
+        <form method="GET" action="{{ route('leads.index') }}" class="row g-2 align-items-end">
+            <input type="hidden" name="view" value="{{ $viewMode }}">
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Search</label>
+                <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm" placeholder="Name, phone, ID, email...">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Status</label>
+                <select name="lead_status_id" class="form-select form-select-sm">
+                    <option value="">All Statuses</option>
+                    @foreach($statuses as $st)
+                        <option value="{{ $st->id }}" {{ request('lead_status_id') == $st->id ? 'selected' : '' }}>{{ $st->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Source</label>
+                <select name="lead_source_id" class="form-select form-select-sm">
+                    <option value="">All Sources</option>
+                    @foreach($sources as $s)
+                        <option value="{{ $s->id }}" {{ request('lead_source_id') == $s->id ? 'selected' : '' }}>{{ $s->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            @if(auth()->user()->isSuperAdmin())
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Manager</label>
+                    <select name="manager_id" class="form-select form-select-sm">
+                        <option value="">All Managers</option>
+                        @foreach($managers as $m)
+                            <option value="{{ $m->id }}" {{ request('manager_id') == $m->id ? 'selected' : '' }}>{{ $m->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+            @if(!auth()->user()->isAgent())
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">Agent</label>
+                    <select name="agent_id" class="form-select form-select-sm">
+                        <option value="">All Agents</option>
+                        @foreach($agents as $a)
+                            <option value="{{ $a->id }}" {{ request('agent_id') == $a->id ? 'selected' : '' }}>{{ $a->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Project</label>
+                <select name="project_id" class="form-select form-select-sm">
+                    <option value="">All Projects</option>
+                    @foreach($projects as $p)
+                        <option value="{{ $p->id }}" {{ request('project_id') == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Meta Campaign</label>
+                <select name="campaign_name" class="form-select form-select-sm">
+                    <option value="">All Campaigns</option>
+                    @foreach($campaigns as $camp)
+                        <option value="{{ $camp }}" {{ request('campaign_name') == $camp ? 'selected' : '' }}>{{ $camp }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Date From</label>
+                <input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Date To</label>
+                <input type="date" name="date_to" value="{{ request('date_to') }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="form-check mt-3">
+                    <input type="checkbox" name="unassigned" value="1" class="form-check-input" {{ request()->boolean('unassigned') ? 'checked' : '' }}>
+                    <span class="form-check-label small">Unassigned only</span>
+                </label>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Filter</button>
+                <a href="{{ route('leads.index', ['view' => $viewMode]) }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if($viewMode === 'board')
+    <!-- Kanban Board View (LEAD-FR-26 & CFG-FR-19) -->
+    <div class="alert alert-info py-2 small mb-3">
+        <i class="ti ti-arrows-move me-1"></i>
+        Drag and drop any lead card to change its status. Every move is recorded in the Lead Log and automatically triggers <strong>Meta CAPI</strong> feedback for Meta-sourced leads.
+    </div>
+
+    <div class="kanban-board">
+        @foreach($activeStatuses as $status)
+            @php($colLeads = $boardLeads->get($status->id, collect()))
+            <div class="kanban-col">
+                <div class="kanban-col-header d-flex justify-content-between align-items-center" style="border-top: 3px solid {{ $status->color }}">
+                    <div>
+                        <span class="fw-bold small">{{ $status->name }}</span>
+                        @if($status->capi_event)
+                            <span class="badge bg-primary-lt ms-1" title="Triggers Meta CAPI event">CAPI: {{ $status->capi_event }}</span>
+                        @endif
+                    </div>
+                    <span class="badge bg-secondary-lt" id="col-count-{{ $status->id }}">{{ $colLeads->count() }}</span>
+                </div>
+                <div class="kanban-cards" data-status-id="{{ $status->id }}" data-status-name="{{ $status->name }}">
+                    @foreach($colLeads as $lead)
+                        <div class="card mb-2 kanban-card" data-lead-id="{{ $lead->id }}">
+                            <div class="card-body p-2">
+                                <div class="d-flex justify-content-between align-items-start mb-1">
+                                    <a href="{{ route('leads.show', $lead) }}" class="fw-semibold text-reset text-decoration-none">
+                                        {{ $lead->client_name }}
+                                    </a>
+                                    @if($lead->isFromMeta())
+                                        <span class="badge bg-blue-lt" title="Meta Lead Ad"><i class="ti ti-brand-meta"></i></span>
+                                    @endif
+                                </div>
+                                <div class="small text-secondary mb-1">
+                                    <i class="ti ti-phone me-1"></i>{{ $lead->phone }}
+                                </div>
+                                <div class="small text-secondary mb-1">
+                                    {{ $lead->property_type ?? 'Property' }} · {{ $lead->formattedBudget() }}
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-2 pt-1 border-top">
+                                    <span class="small text-secondary">{{ $lead->agent?->name ?? 'Unassigned' }}</span>
+                                    <span class="small text-muted">{{ $lead->updated_at->diffForHumans(null, true) }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endforeach
+    </div>
+@else
+    <!-- List View with Bulk Actions (LEAD-FR-1 & LEAD-FR-28) -->
+    @if(!auth()->user()->isAgent())
+        <form method="POST" action="{{ route('leads.bulk-action') }}" id="bulkForm">
+            @csrf
+            <div class="card mb-2 bg-light border-dashed" id="bulkBar" style="display:none;">
+                <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+                    <span class="fw-semibold small"><span id="selectedCount">0</span> selected:</span>
+                    <select name="action" id="bulkActionSelect" class="form-select form-select-sm w-auto" required>
+                        <option value="">Choose bulk action...</option>
+                        <option value="assign_agent">Assign / Reassign Agent</option>
+                        <option value="change_status">Change Lead Status</option>
+                        <option value="add_tag">Add Tag</option>
+                    </select>
+                    <select name="agent_id" id="bulkAgent" class="form-select form-select-sm w-auto d-none">
+                        <option value="">Select Agent...</option>
+                        @foreach($agents as $a)
+                            <option value="{{ $a->id }}">{{ $a->name }}</option>
+                        @endforeach
+                    </select>
+                    <select name="lead_status_id" id="bulkStatus" class="form-select form-select-sm w-auto d-none">
+                        <option value="">Select Status...</option>
+                        @foreach($activeStatuses as $st)
+                            <option value="{{ $st->id }}">{{ $st->name }}</option>
+                        @endforeach
+                    </select>
+                    <input type="text" name="tag" id="bulkTag" class="form-control form-control-sm w-auto d-none" placeholder="Tag name...">
+                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Apply bulk action to selected leads?')">Apply</button>
+                </div>
+            </div>
+    @endif
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-vcenter card-table table-hover">
+                <thead>
+                    <tr>
+                        @if(!auth()->user()->isAgent())
+                            <th class="w-1"><input class="form-check-input" type="checkbox" id="selectAll"></th>
+                        @endif
+                        <th>Client</th>
+                        <th>Source / Campaign</th>
+                        <th>Budget & Requirement</th>
+                        <th>Manager / Agent</th>
+                        <th>Status</th>
+                        <th>Last Update</th>
+                        <th class="w-1"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($leads as $lead)
+                        <tr>
+                            @if(!auth()->user()->isAgent())
+                                <td><input class="form-check-input lead-check" type="checkbox" name="lead_ids[]" value="{{ $lead->id }}"></td>
+                            @endif
+                            <td>
+                                <div class="d-flex align-items-center gap-1">
+                                    <a href="{{ route('leads.show', $lead) }}" class="fw-semibold text-reset">{{ $lead->client_name }}</a>
+                                    @if($lead->is_duplicate_flagged)
+                                        <span class="badge bg-warning-lt" title="Duplicate phone flagged">DUP</span>
+                                    @endif
+                                </div>
+                                <div class="small text-secondary">
+                                    <a href="tel:{{ $lead->phone }}" class="text-secondary text-decoration-none"><i class="ti ti-phone me-1"></i>{{ $lead->phone }}</a>
+                                    · <span class="text-muted">{{ $lead->lead_code }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div>
+                                    @if($lead->isFromMeta())
+                                        <span class="badge bg-blue-lt"><i class="ti ti-brand-meta me-1"></i>{{ $lead->source_name }}</span>
+                                    @else
+                                        <span class="badge bg-secondary-lt">{{ $lead->source_name }}</span>
+                                    @endif
+                                </div>
+                                @if($lead->campaign_name)
+                                    <div class="small text-secondary text-truncate" style="max-width: 180px;" title="{{ $lead->campaign_name }}">
+                                        {{ $lead->campaign_name }}
+                                    </div>
+                                @endif
+                            </td>
+                            <td>
+                                <div class="fw-medium">{{ $lead->formattedBudget() }}</div>
+                                <div class="small text-secondary">{{ $lead->property_type ?? '—' }} · {{ $lead->preferred_location ?? '—' }}</div>
+                            </td>
+                            <td>
+                                <div class="small">{{ $lead->manager?->name ?? '—' }}</div>
+                                <div class="fw-medium small {{ $lead->agent ? '' : 'text-warning' }}">
+                                    {{ $lead->agent?->name ?? 'Unassigned' }}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="status-pill" style="background-color: {{ $lead->status?->color ?? '#626976' }}">
+                                    {{ $lead->status?->name ?? '—' }}
+                                </span>
+                            </td>
+                            <td class="small text-secondary">
+                                {{ $lead->updated_at->format('d M Y, H:i') }}
+                            </td>
+                            <td>
+                                <a href="{{ route('leads.show', $lead) }}" class="btn btn-sm btn-outline-primary">Details</a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8" class="text-center text-secondary py-5">No leads found matching your filters.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if($leads->hasPages())
+            <div class="card-footer d-flex align-items-center justify-content-between">
+                <div class="small text-secondary">
+                    Showing {{ $leads->firstItem() }}–{{ $leads->lastItem() }} of {{ $leads->total() }} leads
+                </div>
+                <div>{{ $leads->links('pagination::bootstrap-5') }}</div>
+            </div>
+        @endif
+    </div>
+
+    @if(!auth()->user()->isAgent())
+        </form>
+    @endif
+@endif
+@endsection
+
+@push('scripts')
+@if($viewMode === 'board')
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script>
+document.querySelectorAll('.kanban-cards').forEach(col => {
+    new Sortable(col, {
+        group: 'leads-kanban',
+        animation: 150,
+        onEnd: function (evt) {
+            if (evt.from === evt.to) return;
+            const leadId = evt.item.dataset.leadId;
+            const newStatusId = evt.to.dataset.statusId;
+            const newStatusName = evt.to.dataset.statusName;
+
+            fetch(`/leads/${leadId}/status`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({ lead_status_id: newStatusId, note: 'Moved on Kanban Board' })
+            }).then(r => r.json()).then(data => {
+                if (data.ok) {
+                    const fromId = evt.from.dataset.statusId;
+                    document.getElementById('col-count-' + fromId).textContent = evt.from.children.length;
+                    document.getElementById('col-count-' + newStatusId).textContent = evt.to.children.length;
+                } else {
+                    alert('Failed to update status.');
+                    location.reload();
+                }
+            }).catch(() => location.reload());
+        }
+    });
+});
+</script>
+@else
+<script>
+const selectAll = document.getElementById('selectAll');
+const checks = document.querySelectorAll('.lead-check');
+const bulkBar = document.getElementById('bulkBar');
+const selectedCount = document.getElementById('selectedCount');
+const actionSelect = document.getElementById('bulkActionSelect');
+
+function refreshBulk() {
+    const cnt = document.querySelectorAll('.lead-check:checked').length;
+    if (selectedCount) selectedCount.textContent = cnt;
+    if (bulkBar) bulkBar.style.display = cnt > 0 ? 'block' : 'none';
+}
+
+if (selectAll) {
+    selectAll.addEventListener('change', () => {
+        checks.forEach(c => c.checked = selectAll.checked);
+        refreshBulk();
+    });
+}
+checks.forEach(c => c.addEventListener('change', refreshBulk));
+
+if (actionSelect) {
+    actionSelect.addEventListener('change', () => {
+        document.getElementById('bulkAgent').classList.toggle('d-none', actionSelect.value !== 'assign_agent');
+        document.getElementById('bulkStatus').classList.toggle('d-none', actionSelect.value !== 'change_status');
+        document.getElementById('bulkTag').classList.toggle('d-none', actionSelect.value !== 'add_tag');
+    });
+}
+</script>
+@endif
+@endpush

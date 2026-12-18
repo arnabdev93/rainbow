@@ -18,6 +18,7 @@ class FollowUp extends Model
         'created_by',
         'due_at',
         'status',
+        'tag',
         'note',
         'completed_at',
     ];

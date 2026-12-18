@@ -21,7 +21,7 @@ class WelcomeCredentialsMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your TPD CRM Account Credentials',
+            subject: 'Your Rainbow Properties CRM Account Credentials',
         );
     }
 

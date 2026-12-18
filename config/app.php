@@ -66,6 +66,8 @@ return [
     */
 
     'timezone' => 'UTC',
+    'display_timezone' => 'Asia/Kolkata',
+    // 'display_timezone' => 'Asia/Dubai',
 
     /*
     |--------------------------------------------------------------------------

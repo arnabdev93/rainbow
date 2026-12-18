@@ -8,10 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     public const ROLE_SUPER_ADMIN = 'super_admin';
     public const ROLE_MANAGER = 'manager';
@@ -35,6 +36,7 @@ class User extends Authenticatable
         'status',
         'avatar',
         'must_change_password',
+        'device_push_token',
         'password',
     ];
 
@@ -82,6 +84,16 @@ class User extends Authenticatable
     public function followUps(): HasMany
     {
         return $this->hasMany(FollowUp::class, 'agent_id');
+    }
+
+    public function siteVisits(): HasMany
+    {
+        return $this->hasMany(SiteVisit::class, 'agent_id');
+    }
+
+    public function revokeAllApiTokens(): void
+    {
+        $this->tokens()->delete();
     }
 
     public function isSuperAdmin(): bool

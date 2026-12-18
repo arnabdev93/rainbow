@@ -19,13 +19,14 @@ class SettingsController extends Controller
     public function index(): View
     {
         $settings = [
-            'company_name' => CrmSetting::getValue('company_name', 'TPD Properties'),
+            'company_name' => CrmSetting::getValue('company_name', 'Rainbow Properties'),
             'currency' => CrmSetting::getValue('currency', 'AED'),
             'manager_team_only' => CrmSetting::getBool('manager_team_only', true),
             'duplicate_phone_rule' => CrmSetting::getValue('duplicate_phone_rule', 'flag'),
             'round_robin_agent_ids' => CrmSetting::getJson('round_robin_agent_ids', []),
         ];
-
+        // echo "<pre>";
+        // print_r($settings);exit();
         $sources = LeadSource::ordered()->withCount('leads')->get();
         $projects = Project::orderBy('name')->withCount('leads')->get();
         $activeAgents = User::agents()->active()->with('manager')->orderBy('name')->get();

@@ -5,19 +5,23 @@
 
 @section('actions')
 <div class="btn-list">
-    <a href="tel:{{ $lead->phone }}" class="btn btn-success">
+    <!-- <a href="tel:{{ $lead->phone }}" class="btn btn-success">
         <i class="ti ti-phone-call me-1"></i> Tap to Call
-    </a>
+    </a> -->
     @if($lead->client)
         <a href="{{ route('clients.show', $lead->client) }}" class="btn btn-outline-primary">
             <i class="ti ti-briefcase me-1"></i> View Client ({{ $lead->client->client_code }})
         </a>
     @else
-        <form method="POST" action="{{ route('leads.convert', $lead) }}" onsubmit="return confirm('Convert this lead to a Client profile?')">
+        {{-- <form method="POST" action="{{ route('leads.convert', $lead) }}" onsubmit="return confirm('Convert this lead to a Client profile?')"> --}}
+        <form method="POST" action="{{ route('leads.convert', $lead) }}"
+              data-confirm="This lead will be converted into a Client profile."
+              data-confirm-title="Convert to Client profile?"
+              data-confirm-ok="Yes, Convert">
             @csrf
-            <button type="submit" class="btn btn-outline-primary">
+            <!-- <button type="submit" class="btn btn-outline-primary">
                 <i class="ti ti-user-check me-1"></i> Convert to Client
-            </button>
+            </button> -->
         </form>
     @endif
     <a href="{{ route('leads.index') }}" class="btn btn-outline-secondary">
@@ -25,7 +29,23 @@
     </a>
 </div>
 @endsection
-
+@push('styles')
+<style type="text/css">
+    .min-w-0 { min-width: 0; }
+    .timeline-item { overflow-wrap: anywhere; }
+    .log-chips { display: flex; flex-wrap: wrap; gap: .25rem; }
+    .log-chip {
+        background: #FBF6EA; color: #5c4a1a;
+        border: 1px solid #E5D29F; border-radius: 4px;
+        padding: .05rem .4rem; font-size: .75rem;
+    }
+    /* Interest for pairs  */
+    .interest-list { max-height: 380px; overflow-y: auto; }
+    .if-pair { display: flex; gap: .5rem; align-items: baseline; }
+    .if-label { color: #6c7a91; flex: 0 0 4.2rem; }
+    .if-value { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+</style>
+@endpush
 @section('content')
 <div class="row row-cards">
     <!-- Left Column: Lead Info, Status, Assignment, Meta Details -->
@@ -60,6 +80,15 @@
                         @endif
                     </dd>
 
+                    @if($lead->isMyData())
+                        <dt class="col-5 text-secondary">Record Type</dt>
+                        <dd class="col-7"><span class="badge bg-azure-lt">My Data</span></dd>
+                    @endif
+                    @if($lead->import_job_id && $lead->importJob)
+                        <dt class="col-5 text-secondary">Imported From</dt>
+                        <dd class="col-7 small">{{ $lead->importJob->file_name }}<div class="text-secondary">{{ $lead->importJob->created_at->format('d M Y, H:i') }}</div></dd>
+                    @endif
+
                     <dt class="col-5 text-secondary">Budget</dt>
                     <dd class="col-7 fw-semibold">{{ $lead->formattedBudget() }}</dd>
 
@@ -89,6 +118,40 @@
         </div>
 
         <!-- Update Lead Status (Triggers Meta CAPI automatically!) -->
+        <!-- <div class="card mb-3">
+            <div class="card-header">
+                <h3 class="card-title">Update Status</h3>
+                @if($lead->isFromMeta())
+                    <span class="badge bg-primary-lt ms-auto">Meta CAPI Auto-Sync</span>
+                @endif
+            </div>
+            <div class="card-body">
+                {{-- <form method="POST" action="{{ route('leads.status', $lead) }}" onsubmit="return confirm('Confirm status change? This will be logged in the immutable audit trail.')"> --}}
+                    <form method="POST" action="{{ route('leads.status', $lead) }}"
+                      data-confirm="This change will be logged in the immutable audit trail."
+                      data-confirm-title="Confirm status change?"
+                      data-confirm-ok="Yes, Update">
+                    @csrf
+                    <div class="mb-2">
+                        <label class="form-label small">New Lead Status</label>
+                        <select name="lead_status_id" class="form-select" required>
+                            @foreach($statuses as $st)
+                                <option value="{{ $st->id }}" {{ $lead->lead_status_id == $st->id ? 'selected' : '' }}>
+                                    {{ $st->name }} @if($lead->isFromMeta() && $st->capi_event) (→ Meta CAPI: {{ $st->capi_event }}) @endif
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <input type="text" name="note" class="form-control form-control-sm" placeholder="Optional reason / remark...">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="ti ti-refresh me-1"></i> Update Status
+                    </button>
+                </form>
+            </div>
+        </div> -->
+        <!-- Update Lead Status (Triggers Meta CAPI automatically!) -->
         <div class="card mb-3">
             <div class="card-header">
                 <h3 class="card-title">Update Status</h3>
@@ -97,7 +160,10 @@
                 @endif
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ route('leads.status', $lead) }}" onsubmit="return confirm('Confirm status change? This will be logged in the immutable audit trail.')">
+                <form method="POST" action="{{ route('leads.status', $lead) }}"
+                    data-confirm="This change will be logged in the immutable audit trail."
+                    data-confirm-title="Confirm status change?"
+                    data-confirm-ok="Yes, Update">
                     @csrf
                     <div class="mb-2">
                         <label class="form-label small">New Lead Status</label>
@@ -118,7 +184,6 @@
                 </form>
             </div>
         </div>
-
         <!-- Assignment (Super Admin / Manager) -->
         <div class="card mb-3">
             <div class="card-header"><h3 class="card-title">Lead Assignment</h3></div>
@@ -127,7 +192,11 @@
                     <div class="small text-secondary">Manager: <strong>{{ $lead->manager?->name ?? '—' }}</strong></div>
                     <div class="small text-secondary">Assigned Agent: <strong>{{ $lead->agent?->name ?? 'Unassigned' }}</strong></div>
                 @else
-                    <form method="POST" action="{{ route('leads.assignment', $lead) }}" onsubmit="return confirm('Confirm lead reassignment?')">
+                    {{-- <form method="POST" action="{{ route('leads.assignment', $lead) }}" onsubmit="return confirm('Confirm lead reassignment?')"> --}}
+                    <form method="POST" action="{{ route('leads.assignment', $lead) }}"
+                          data-confirm="The lead's assignment will be updated."
+                          data-confirm-title="Confirm lead reassignment?"
+                          data-confirm-ok="Yes, Reassign">
                         @csrf
                         @if(auth()->user()->isSuperAdmin())
                             <div class="mb-2">
@@ -194,11 +263,103 @@
                 </div>
             </div>
         @endif
+        @if($interestForm->isNotEmpty())
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title">Interest Forms</h3>
+                    <span class="badge bg-primary-lt ms-auto">{{ $interestForm->count() }}</span>
+                </div>
+                <div class="list-group list-group-flush interest-list">
+                    @foreach($interestForm as $form)
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge bg-primary-lt">{{ $form->purpose }}</span>
+                                    @if($loop->first)
+                                        <span class="badge bg-green-lt">Latest</span>
+                                    @endif
+                                </div>
+                                <span class="small text-secondary text-nowrap">{{ $form->created_at?->format('d M Y, H:i') }}</span>
+                            </div>
+
+                            <div class="row g-2 small">
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Property</span>
+                                    <span class="if-value">{{ $form->property_type }}</span>
+                                </div>
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Bedrooms</span>
+                                    <span class="if-value">{{ $form->bedroom_type }}</span>
+                                </div>
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Budget</span>
+                                    <span class="if-value">{{ $form->budget }}</span>
+                                </div>
+                                <div class="col-6 if-pair">
+                                    <span class="if-label">Timeline</span>
+                                    <span class="if-value">{{ $form->timeline }}</span>
+                                </div>
+                            </div>
+
+                            @if($form->agent)
+                                <div class="small text-secondary mt-2">
+                                    <i class="ti ti-user me-1"></i>{{ $form->agent->name }}
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+        {{--
+        @if($interestForm)
+            <div class="card mb-3">
+                <div class="card-header"><h3 class="card-title">Lead Interested Details</h3></div>
+                <div class="list-group list-group-flush">
+                    @forelse($interestForm as $instfrm)
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <span class="fw-semibold">{{ $instfrm->created_at->format('d M Y, h:i A') }}</span>
+                                <span>
+                                    @if($f->tag)
+                                        <span class="badge bg-primary-lt">{{ $f->tag }}</span>
+                                    @endif
+                                    <span class="badge bg-secondary-lt">{{ ucfirst($f->status) }}</span>
+                                </span>
+                            </div>
+                            <div class="small text-secondary">{{ $f->note }}</div>
+                        </div>
+                    @empty
+                        <div class="list-group-item text-secondary">Lead not interested yet</div>
+                    @endforelse
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-5 text-secondary">Purpose</dt>
+                        <dd class="col-7">{{ $interestForm->purpose }}</dd>
+
+                        <dt class="col-5 text-secondary">Property Type</dt>
+                        <dd class="col-7">{{ $interestForm->property_type }}</dd>
+
+                        <dt class="col-5 text-secondary">Bedroom Type</dt>
+                        <dd class="col-7">{{ $interestForm->bedroom_type }}</dd>
+
+                        <dt class="col-5 text-secondary">Budget</dt>
+                        <dd class="col-7">{{ $interestForm->budget }}</dd>
+
+                        <dt class="col-5 text-secondary">Timeline</dt>
+                        <dd class="col-7">{{ $interestForm->timeline }}</dd>
+                    </dl>
+                </div>
+            </div>
+        @endif
+        --}}
     </div>
 
     <!-- Right Column: Quick Actions (Call, Note, Follow-Up, Site Visit) + Read-Only Timeline -->
     <div class="col-lg-7">
         <!-- Action Tabs -->
+        {{--
         <div class="card mb-3">
             <div class="card-header">
                 <ul class="nav nav-tabs card-header-tabs" data-bs-toggle="tabs">
@@ -296,6 +457,28 @@
                 </div>
             </div>
         </div>
+        --}}
+        <div class="card mb-3">
+            <div class="card-header"><h3 class="card-title">Follow-Ups</h3></div>
+            <div class="list-group list-group-flush">
+                @forelse($lead->followUps as $f)
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <span class="fw-semibold">{{ $f->due_at->format('d M Y, h:i A') }}</span>
+                            <span>
+                                @if($f->tag)
+                                    <span class="badge bg-primary-lt">{{ $f->tag }}</span>
+                                @endif
+                                <span class="badge bg-secondary-lt">{{ ucfirst($f->status) }}</span>
+                            </span>
+                        </div>
+                        <div class="small text-secondary">{{ $f->note }}</div>
+                    </div>
+                @empty
+                    <div class="list-group-item text-secondary">No follow-ups yet.</div>
+                @endforelse
+            </div>
+        </div>
 
         <!-- Complete Read-Only Chronological Lead Log / Audit Trail (LEAD-FR-22, LEAD-FR-23, LEAD-FR-31) -->
         <div class="card">
@@ -304,6 +487,65 @@
                 <span class="badge bg-secondary-lt ms-auto">Read-Only Immutable Trail</span>
             </div>
             <div class="card-body">
+                @forelse($lead->logs as $log)
+                    @php
+                        $decode = function ($v) {
+                            if (!is_string($v) || !str_starts_with(trim($v), '{')) return null;
+                            $d = json_decode($v, true);
+                            return is_array($d) ? $d : null;
+                        };
+                        $oldArr = $decode($log->old_value);
+                        $newArr = $decode($log->new_value);
+                    @endphp
+                    <div class="timeline-item">
+                        <span class="timeline-dot" style="background: {{ str_contains($log->action_type, 'capi') ? '#0ca678' : (str_contains($log->action_type, 'status') ? '#f59f00' : '#206bc4') }}"></span>
+
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="min-w-0 flex-grow-1">
+                                <span class="fw-semibold">{{ $log->actionLabel() }}</span>
+                                @if(!$oldArr && !$newArr && ($log->old_value || $log->new_value))
+                                    <span class="ms-1 small">
+                                        @if($log->old_value)
+                                            <span class="badge bg-secondary-lt">{{ $log->old_value }}</span> →
+                                        @endif
+                                        @if($log->new_value)
+                                            <span class="badge bg-primary-lt">{{ $log->new_value }}</span>
+                                        @endif
+                                    </span>
+                                @endif
+                            </div>
+                            <span class="small text-secondary text-nowrap flex-shrink-0">{{ $log->created_at->format('d M Y, H:i:s') }}</span>
+                        </div>
+
+                        @if($newArr)
+                            <div class="log-chips mt-1">
+                                @foreach($newArr as $k => $v)
+                                    <span class="log-chip">
+                                        <span class="text-secondary">{{ ucwords(str_replace('_', ' ', $k)) }}:</span>
+                                        {{ is_array($v) ? implode(', ', $v) : $v }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if($log->note)
+                            <div class="small text-dark mt-1">{{ $log->note }}</div>
+                        @endif
+                        @if($log->document_path)
+                            <div class="mt-1">
+                                <a href="{{ route('leads.logs.document', [$lead, $log]) }}" class="btn btn-sm btn-outline-primary">
+                                    Download {{ $log->document_name }}
+                                </a>
+                            </div>
+                        @endif
+                        <div class="small text-secondary mt-1">
+                            Performed by <strong>{{ $log->performed_by_name }}</strong> ({{ $log->performed_role }})
+                        </div>
+                    </div>
+                @empty
+                    <div class="text-secondary text-center py-3">No log entries recorded yet.</div>
+                @endforelse
+                {{--
                 @forelse($lead->logs as $log)
                     <div class="timeline-item">
                         <span class="timeline-dot" style="background: {{ str_contains($log->action_type, 'capi') ? '#0ca678' : (str_contains($log->action_type, 'status') ? '#f59f00' : '#206bc4') }}"></span>
@@ -333,6 +575,7 @@
                 @empty
                     <div class="text-secondary text-center py-3">No log entries recorded yet.</div>
                 @endforelse
+                --}}
             </div>
         </div>
     </div>
@@ -360,5 +603,35 @@ if (assignMgr && assignAgt) {
             });
     });
 }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/notiflix@3.2.7/dist/notiflix-aio-3.2.7.min.js"></script>
+<script>
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+
+    e.preventDefault();
+    Notiflix.Confirm.show(
+        form.dataset.confirmTitle || 'Are you sure?',
+        form.dataset.confirm || '',
+        form.dataset.confirmOk || 'Yes',
+        'Cancel',
+        function () {                       // OK clicked
+            form.dataset.confirmed = '1';
+            form.submit();
+        },
+        function () {},                     // Cancel clicked
+        {
+            width: '340px',
+            borderRadius: '12px',
+            titleColor: form.dataset.confirmColor || '#B78E2D',
+            okButtonBackground: form.dataset.confirmColor || '#B78E2D',
+            cancelButtonBackground: '#e9ecef',
+            cancelButtonColor: '#333',
+            backgroundColor: '#ffffff',
+            messageColor: '#555',
+        }
+    );
+});
 </script>
 @endpush

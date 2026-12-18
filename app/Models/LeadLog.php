@@ -16,6 +16,8 @@ class LeadLog extends Model
         'old_value',
         'new_value',
         'note',
+        'document_path',
+        'document_name',
         'performed_by',
         'performed_by_name',
         'performed_role',

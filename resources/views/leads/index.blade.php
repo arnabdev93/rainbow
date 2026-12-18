@@ -30,7 +30,31 @@
     @endif
 </div>
 @endsection
+@push('styles')
+    <style type="text/css">
+        :root {
+            --litepicker-is-start-color-bg: #B78E2D;               /* start day */
+            --litepicker-is-end-color-bg: #B78E2D;                 /* end day */
+            --litepicker-is-in-range-color: rgba(183, 142, 45, .18); /* days between */
+            --litepicker-day-color-hover: #B78E2D;                 /* hover on a day */
+            --litepicker-is-today-color: #9A7420;                  /* today's date */
+            --litepicker-button-prev-month-color-hover: #B78E2D;   /* month arrows */
+            --litepicker-button-next-month-color-hover: #B78E2D;
+        }
 
+        /* Predefined ranges sidebar (Today, Yesterday, Last 7 Days...) */
+        .litepicker .container__predefined-ranges button:hover {
+            background: #FBF6EA;
+            color: #9A7420;
+        }
+
+        /* Month/year dropdowns focus */
+        .litepicker .month-item-header select:focus {
+            outline: none;
+            border-color: #B78E2D;
+        }
+    </style>
+@endpush
 @section('content')
 <!-- Filters Card -->
 <div class="card mb-3">
@@ -81,6 +105,7 @@
                     </select>
                 </div>
             @endif
+            {{--
             <div class="col-md-2">
                 <label class="form-label small mb-1">Project</label>
                 <select name="project_id" class="form-select form-select-sm">
@@ -90,6 +115,7 @@
                     @endforeach
                 </select>
             </div>
+            --}}
             <div class="col-md-2">
                 <label class="form-label small mb-1">Meta Campaign</label>
                 <select name="campaign_name" class="form-select form-select-sm">
@@ -100,13 +126,24 @@
                 </select>
             </div>
             <div class="col-md-2">
+                <label class="form-label small mb-1">Date Range</label>
+                <div class="input-icon">
+                    <span class="input-icon-addon"><i class="ti ti-calendar"></i></span>
+                    <input type="text" id="dateRangeInput" class="form-control form-control-sm"
+                           placeholder="All Time" readonly autocomplete="off">
+                </div>
+                <input type="hidden" name="date_preset" id="datePresetInput" value="{{ $datePreset }}">
+                <input type="hidden" name="date_from" id="dateFromInput" value="{{ $dateFrom }}">
+                <input type="hidden" name="date_to" id="dateToInput" value="{{ $dateTo }}">
+            </div>
+            {{-- <div class="col-md-2">
                 <label class="form-label small mb-1">Date From</label>
                 <input type="date" name="date_from" value="{{ request('date_from') }}" class="form-control form-control-sm">
             </div>
             <div class="col-md-2">
                 <label class="form-label small mb-1">Date To</label>
                 <input type="date" name="date_to" value="{{ request('date_to') }}" class="form-control form-control-sm">
-            </div>
+            </div> --}}
             <div class="col-md-2">
                 <label class="form-check mt-3">
                     <input type="checkbox" name="unassigned" value="1" class="form-check-input" {{ request()->boolean('unassigned') ? 'checked' : '' }}>
@@ -129,6 +166,32 @@
     </div>
 
     <div class="kanban-board">
+        @foreach($activeStatuses as $status)
+            @php
+                $colLeads = $boardLeads->get($status->id, collect());
+                $colTotal = (int) ($boardTotals[$status->id] ?? 0);
+            @endphp
+            <div class="kanban-col">
+                <div class="kanban-col-header d-flex justify-content-between align-items-center" style="border-top: 3px solid {{ $status->color }}">
+                    <div>
+                        <span class="fw-bold small">{{ $status->name }}</span>
+                        @if($status->capi_event)
+                            <span class="badge bg-primary-lt ms-1" title="Triggers Meta CAPI event">CAPI: {{ $status->capi_event }}</span>
+                        @endif
+                    </div>
+                    <span class="badge bg-secondary-lt" id="col-count-{{ $status->id }}">
+                        {{ $colLeads->count() < $colTotal ? $colLeads->count() . ' / ' . $colTotal : $colTotal }}
+                    </span>
+                </div>
+                <div class="kanban-cards" data-status-id="{{ $status->id }}" data-status-name="{{ $status->name }}"
+                     data-total="{{ $colTotal }}" data-loaded="{{ $colLeads->count() }}">
+                    @foreach($colLeads as $lead)
+                        @include('leads.board-card', ['lead' => $lead])
+                    @endforeach
+                </div>
+            </div>
+        @endforeach
+        {{--
         @foreach($activeStatuses as $status)
             @php($colLeads = $boardLeads->get($status->id, collect()))
             <div class="kanban-col">
@@ -169,11 +232,16 @@
                 </div>
             </div>
         @endforeach
+        --}}
     </div>
 @else
     <!-- List View with Bulk Actions (LEAD-FR-1 & LEAD-FR-28) -->
     @if(!auth()->user()->isAgent())
-        <form method="POST" action="{{ route('leads.bulk-action') }}" id="bulkForm">
+        {{-- <form method="POST" action="{{ route('leads.bulk-action') }}" id="bulkForm"> --}}
+        <form method="POST" action="{{ route('leads.bulk-action') }}" id="bulkForm"
+          data-confirm="Apply this bulk action to all selected leads?"
+          data-confirm-title="Apply bulk action?"
+          data-confirm-ok="Yes, Apply">
             @csrf
             <div class="card mb-2 bg-light border-dashed" id="bulkBar" style="display:none;">
                 <div class="card-body py-2 d-flex flex-wrap align-items-center gap-2">
@@ -197,7 +265,8 @@
                         @endforeach
                     </select>
                     <input type="text" name="tag" id="bulkTag" class="form-control form-control-sm w-auto d-none" placeholder="Tag name...">
-                    <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Apply bulk action to selected leads?')">Apply</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+                    {{-- <button type="submit" class="btn btn-sm btn-primary" onclick="return confirm('Apply bulk action to selected leads?')">Apply</button> --}}
                 </div>
             </div>
     @endif
@@ -301,6 +370,91 @@
 @if($viewMode === 'board')
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <script>
+const COLUMN_URL = @json(route('leads.board-column'));
+
+function updateCount(col) {
+    const loaded = parseInt(col.dataset.loaded), total = parseInt(col.dataset.total);
+    document.getElementById('col-count-' + col.dataset.statusId).textContent =
+        loaded < total ? loaded + ' / ' + total : total;
+}
+
+async function loadMore(col) {
+    if (col.dataset.busy === '1') return;
+    if (parseInt(col.dataset.loaded) >= parseInt(col.dataset.total)) return;
+    col.dataset.busy = '1';
+
+    const loader = document.createElement('div');
+    loader.className = 'text-center text-secondary small py-2';
+    loader.textContent = 'Loading...';
+    col.appendChild(loader);
+
+    try {
+        const params = new URLSearchParams(location.search);
+        params.set('status_id', col.dataset.statusId);
+        params.set('offset', col.dataset.loaded);
+
+        const res  = await fetch(COLUMN_URL + '?' + params.toString(), { headers: { 'Accept': 'application/json' } });
+        const data = await res.json();
+
+        loader.remove();
+        const tmp = document.createElement('div');
+        tmp.innerHTML = data.html;
+        tmp.querySelectorAll('.kanban-card').forEach(card => {
+            // skip cards already in the column (e.g. dropped there by the user)
+            if (!col.querySelector('[data-lead-id="' + card.dataset.leadId + '"]')) col.appendChild(card);
+        });
+
+        col.dataset.loaded = parseInt(col.dataset.loaded) + data.count;
+        col.dataset.total  = data.total;
+        updateCount(col);
+    } catch (e) {
+        loader.remove();
+    } finally {
+        col.dataset.busy = '0';
+    }
+}
+
+document.querySelectorAll('.kanban-cards').forEach(col => {
+    col.addEventListener('scroll', () => {
+        if (col.scrollTop + col.clientHeight >= col.scrollHeight - 80) loadMore(col);
+    });
+
+    new Sortable(col, {
+        group: 'leads-kanban',
+        animation: 150,
+        onEnd: function (evt) {
+            if (evt.from === evt.to) return;
+            const leadId = evt.item.dataset.leadId;
+            const newStatusId = evt.to.dataset.statusId;
+
+            fetch(`/leads/${leadId}/status`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({ lead_status_id: newStatusId, note: 'Moved on Kanban Board' })
+            }).then(r => r.json()).then(data => {
+                if (data.ok) {
+                    [[evt.from, -1], [evt.to, 1]].forEach(([c, d]) => {
+                        c.dataset.loaded = parseInt(c.dataset.loaded) + d;
+                        c.dataset.total  = parseInt(c.dataset.total) + d;
+                        updateCount(c);
+                    });
+                } else {
+                    alert('Failed to update status.');
+                    location.reload();
+                }
+            }).catch(() => location.reload());
+        }
+    });
+
+    // if the first page doesn't fill the column, there is nothing to scroll: load more now
+    if (col.scrollHeight <= col.clientHeight) loadMore(col);
+});
+</script>
+<!-- <script>
 document.querySelectorAll('.kanban-cards').forEach(col => {
     new Sortable(col, {
         group: 'leads-kanban',
@@ -332,7 +486,7 @@ document.querySelectorAll('.kanban-cards').forEach(col => {
         }
     });
 });
-</script>
+</script> -->
 @else
 <script>
 const selectAll = document.getElementById('selectAll');
@@ -363,5 +517,103 @@ if (actionSelect) {
     });
 }
 </script>
+<script src="https://cdn.jsdelivr.net/npm/notiflix@3.2.7/dist/notiflix-aio-3.2.7.min.js"></script>
+<script>
+document.addEventListener('submit', function (e) {
+    const form = e.target;
+    if (!form.matches('form[data-confirm]') || form.dataset.confirmed) return;
+
+    e.preventDefault();
+    Notiflix.Confirm.show(
+        form.dataset.confirmTitle || 'Are you sure?',
+        form.dataset.confirm || '',
+        form.dataset.confirmOk || 'Yes',
+        'Cancel',
+        function () {                       // OK clicked
+            form.dataset.confirmed = '1';
+            form.submit();
+        },
+        function () {},                     // Cancel clicked
+        {
+            width: '340px',
+            borderRadius: '12px',
+            titleColor: form.dataset.confirmColor || '#B78E2D',
+            okButtonBackground: form.dataset.confirmColor || '#B78E2D',
+            cancelButtonBackground: '#e9ecef',
+            cancelButtonColor: '#333',
+            backgroundColor: '#ffffff',
+            messageColor: '#555',
+        }
+    );
+});
+</script>
 @endif
+<script src="https://cdn.jsdelivr.net/npm/litepicker/dist/litepicker.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/litepicker/dist/plugins/ranges.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const input   = document.getElementById('dateRangeInput');
+    const preset  = document.getElementById('datePresetInput');
+    const fromEl  = document.getElementById('dateFromInput');
+    const toEl    = document.getElementById('dateToInput');
+    const form    = input.closest('form');
+
+    const today = new Date();
+    const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
+
+    // Map the server-side preset to initial dates so the input shows something meaningful
+    const presetDates = {
+        today:  [today, today],
+        '7days':  [daysAgo(6), today],
+        '30days': [daysAgo(29), today],
+    };
+    let startDate = null, endDate = null;
+    if (fromEl.value && toEl.value) {
+        startDate = new Date(fromEl.value + 'T00:00:00');
+        endDate   = new Date(toEl.value + 'T00:00:00');
+    } else if (presetDates[preset.value]) {
+        [startDate, endDate] = presetDates[preset.value];
+    }
+
+    const picker = new Litepicker({
+        element: input,
+        singleMode: false,
+        numberOfMonths: 2,
+        numberOfColumns: 2,
+        autoApply: true,
+        format: 'DD MMM YYYY',
+        delimiter: ' – ',
+        maxDate: today,
+        startDate: startDate,
+        endDate: endDate,
+        dropdowns: { minYear: 2020, maxYear: null, months: true, years: true },
+        plugins: ['ranges'],
+        ranges: {
+            position: 'left',
+            force: false,
+            customRanges: {
+                'Today': [today, today],
+                'Yesterday': [daysAgo(1), daysAgo(1)],
+                'Last 7 Days': [daysAgo(6), today],
+                'Last 30 Days': [daysAgo(29), today],
+                'This Month': [monthStart, today],
+                'Last Month': [lastMonthStart, lastMonthEnd],
+            },
+        },
+        setup: (p) => {
+            p.on('selected', (d1, d2) => {
+                fromEl.value = d1.format('YYYY-MM-DD');
+                toEl.value   = d2.format('YYYY-MM-DD');
+                preset.value = 'custom';
+                form.submit();
+            });
+        },
+    });
+
+    if (!startDate) input.value = ''; // "All Time" state shows the placeholder
+});
+</script>
 @endpush

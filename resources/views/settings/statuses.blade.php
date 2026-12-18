@@ -6,7 +6,7 @@
 @section('content')
 <div class="row row-cards">
     <!-- Status List with Drag-and-Drop Reordering (CFG-FR-7 to CFG-FR-19) -->
-    <div class="col-lg-8">
+    <div class="col-lg-12">
         <div class="card">
             <div class="card-header">
                 <h3 class="card-title">Pipeline Statuses (Drag rows to reorder)</h3>
@@ -23,7 +23,7 @@
                             <th>Meta CAPI Event</th>
                             <th class="text-center">Leads</th>
                             <th>State</th>
-                            <th class="text-end">Actions</th>
+                            {{-- <th class="text-end">Actions</th> --}}
                         </tr>
                     </thead>
                     <tbody id="statusSortable">
@@ -48,6 +48,7 @@
                                 <td>
                                     <span class="badge bg-{{ $st->is_active ? 'green' : 'secondary' }}-lt">{{ $st->is_active ? 'ACTIVE' : 'INACTIVE' }}</span>
                                 </td>
+                                {{--
                                 <td class="text-end">
                                     <div class="btn-list flex-nowrap justify-content-end">
                                         <button type="button" class="btn btn-sm btn-outline-primary"
@@ -63,6 +64,7 @@
                                         @endif
                                     </div>
                                 </td>
+                                --}}
                             </tr>
                         @endforeach
                     </tbody>
@@ -72,6 +74,7 @@
     </div>
 
     <!-- Create / Edit Status Form -->
+    {{--
     <div class="col-lg-4">
         <div class="card">
             <div class="card-header">
@@ -145,6 +148,7 @@
             </div>
         </div>
     </div>
+    --}}
 </div>
 @endsection
 
@@ -168,7 +172,8 @@ new Sortable(document.getElementById('statusSortable'), {
 
 function openEditStatus(st) {
     document.getElementById('statusFormTitle').textContent = 'Edit Status: ' + st.name;
-    document.getElementById('statusForm').action = '/settings/statuses/' + st.id;
+    // document.getElementById('statusForm').action = '/settings/statuses/' + st.id;
+    document.getElementById('statusForm').action = @json(route('settings.statuses.update', ['leadStatus' => '__ID__'])).replace('__ID__', st.id);
     document.getElementById('statusFormMethod').value = 'PUT';
     document.getElementById('stName').value = st.name;
     document.getElementById('stType').value = st.type;

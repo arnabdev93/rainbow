@@ -20,6 +20,9 @@ class Lead extends Model
         'Off-Plan',
     ];
 
+    public const TYPE_LEAD = 'lead';
+    public const TYPE_MY_DATA = 'my_data';
+
     protected $fillable = [
         'lead_code',
         'client_name',
@@ -39,13 +42,19 @@ class Lead extends Model
         'meta_lead_id',
         'campaign_name',
         'ad_set_name',
+        'ad_set_id',
+        'meta_adset_id',
         'ad_name',
         'form_name',
         'form_answers',
         'assigned_at',
         'first_response_at',
         'is_duplicate_flagged',
+        'pending_call_update',
+        'pending_call_at',
         'created_by',
+        'record_type',
+        'import_job_id',
     ];
 
     protected function casts(): array
@@ -57,6 +66,8 @@ class Lead extends Model
             'assigned_at' => 'datetime',
             'first_response_at' => 'datetime',
             'is_duplicate_flagged' => 'boolean',
+            'pending_call_update' => 'boolean',
+            'pending_call_at' => 'datetime',
         ];
     }
 
@@ -73,6 +84,11 @@ class Lead extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function adSet(): BelongsTo
+    {
+        return $this->belongsTo(AdSet::class, 'ad_set_id');
     }
 
     public function manager(): BelongsTo
@@ -93,6 +109,11 @@ class Lead extends Model
     public function logs(): HasMany
     {
         return $this->hasMany(LeadLog::class)->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(LeadDocument::class)->orderByDesc('created_at')->orderByDesc('id');
     }
 
     public function notes(): HasMany
@@ -128,6 +149,28 @@ class Lead extends Model
     public function capiEvents(): HasMany
     {
         return $this->hasMany(CapiEventLog::class)->orderByDesc('created_at');
+    }
+
+    public function importJob(): BelongsTo
+    {
+        return $this->belongsTo(ImportJob::class, 'import_job_id');
+    }
+
+    public function isMyData(): bool
+    {
+        return $this->record_type === self::TYPE_MY_DATA;
+    }
+
+    /** Regular leads only (Meta, manual, lead import). Use on every My Leads / dashboard / report query. */
+    public function scopeLeadsOnly(Builder $query): Builder
+    {
+        return $query->where($query->getModel()->qualifyColumn('record_type'), self::TYPE_LEAD);
+    }
+
+    /** Third-party "My Data" records only. */
+    public function scopeMyDataOnly(Builder $query): Builder
+    {
+        return $query->where($query->getModel()->qualifyColumn('record_type'), self::TYPE_MY_DATA);
     }
 
     public function isFromMeta(): bool

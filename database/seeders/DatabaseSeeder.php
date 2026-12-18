@@ -25,7 +25,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'admin@tpdcrm.com'],
             [
                 'user_code' => 'ADM-0001',
-                'name' => 'TPD Super Admin',
+                'name' => 'Rainbow Properties Super Admin',
                 'phone' => '+971500000001',
                 'role' => User::ROLE_SUPER_ADMIN,
                 'panel_access' => true,
@@ -106,18 +106,27 @@ class DatabaseSeeder extends Seeder
         );
 
         // 2. Default 11 Lead Statuses (SRS 3.5.2 & CFG-FR-15)
+        // $statuses = [
+        //     ['code' => 'NEW', 'name' => 'NEW', 'type' => 'open', 'color' => '#206bc4', 'dashboard_card' => 'new_leads', 'capi_event' => 'Lead', 'sort_order' => 1, 'is_default' => true, 'is_system' => true, 'description' => 'Newly captured lead awaiting first contact'],
+        //     ['code' => 'CONTACTED', 'name' => 'CONTACTED', 'type' => 'open', 'color' => '#4299e1', 'dashboard_card' => 'contacted', 'capi_event' => null, 'sort_order' => 2, 'is_default' => false, 'is_system' => false, 'description' => 'Initial outreach completed'],
+        //     ['code' => 'INTERESTED', 'name' => 'INTERESTED', 'type' => 'open', 'color' => '#f59f00', 'dashboard_card' => 'follow_up', 'capi_event' => 'Qualified Lead', 'sort_order' => 3, 'is_default' => false, 'is_system' => false, 'description' => 'Lead expressed interest in property options'],
+        //     ['code' => 'NOT_INTERESTED', 'name' => 'NOT INTERESTED', 'type' => 'lost', 'color' => '#626976', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 4, 'is_default' => false, 'is_system' => false, 'description' => 'Lead is not interested at this time'],
+        //     ['code' => 'QUALIFIED', 'name' => 'QUALIFIED', 'type' => 'open', 'color' => '#ae3ec9', 'dashboard_card' => 'follow_up', 'capi_event' => 'Qualified Lead', 'sort_order' => 5, 'is_default' => false, 'is_system' => false, 'description' => 'Budget, timeline, and requirement verified'],
+        //     ['code' => 'SITE_VISIT_SCHEDULED', 'name' => 'SITE VISIT SCHEDULED', 'type' => 'open', 'color' => '#17a2b8', 'dashboard_card' => 'site_visit', 'capi_event' => null, 'sort_order' => 6, 'is_default' => false, 'is_system' => true, 'description' => 'Property site visit scheduled'],
+        //     ['code' => 'SITE_VISIT_DONE', 'name' => 'SITE VISIT DONE', 'type' => 'open', 'color' => '#0ca678', 'dashboard_card' => 'site_visit', 'capi_event' => 'Site Visit', 'sort_order' => 7, 'is_default' => false, 'is_system' => true, 'description' => 'Client completed property site visit'],
+        //     ['code' => 'SITE_VISIT_CANCELED', 'name' => 'SITE VISIT CANCELED', 'type' => 'open', 'color' => '#f76707', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 8, 'is_default' => false, 'is_system' => true, 'description' => 'Scheduled site visit was canceled'],
+        //     ['code' => 'NEGOTIATION_LEVEL', 'name' => 'NEGOTIATION LEVEL', 'type' => 'open', 'color' => '#6574cd', 'dashboard_card' => 'follow_up', 'capi_event' => null, 'sort_order' => 9, 'is_default' => false, 'is_system' => false, 'description' => 'Pricing and payment plan negotiation'],
+        //     ['code' => 'PROPERTY_BOOKED', 'name' => 'PROPERTY BOOKED', 'type' => 'won', 'color' => '#2fb344', 'dashboard_card' => 'booked', 'capi_event' => 'Booked', 'sort_order' => 10, 'is_default' => false, 'is_system' => true, 'description' => 'Property booked / deal closed won'],
+        //     ['code' => 'LOST', 'name' => 'LOST', 'type' => 'lost', 'color' => '#d63939', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 11, 'is_default' => false, 'is_system' => false, 'description' => 'Lead closed lost'],
+        // ];
         $statuses = [
             ['code' => 'NEW', 'name' => 'NEW', 'type' => 'open', 'color' => '#206bc4', 'dashboard_card' => 'new_leads', 'capi_event' => 'Lead', 'sort_order' => 1, 'is_default' => true, 'is_system' => true, 'description' => 'Newly captured lead awaiting first contact'],
-            ['code' => 'CONTACTED', 'name' => 'CONTACTED', 'type' => 'open', 'color' => '#4299e1', 'dashboard_card' => 'contacted', 'capi_event' => null, 'sort_order' => 2, 'is_default' => false, 'is_system' => false, 'description' => 'Initial outreach completed'],
-            ['code' => 'INTERESTED', 'name' => 'INTERESTED', 'type' => 'open', 'color' => '#f59f00', 'dashboard_card' => 'follow_up', 'capi_event' => 'Qualified Lead', 'sort_order' => 3, 'is_default' => false, 'is_system' => false, 'description' => 'Lead expressed interest in property options'],
-            ['code' => 'NOT_INTERESTED', 'name' => 'NOT INTERESTED', 'type' => 'lost', 'color' => '#626976', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 4, 'is_default' => false, 'is_system' => false, 'description' => 'Lead is not interested at this time'],
-            ['code' => 'QUALIFIED', 'name' => 'QUALIFIED', 'type' => 'open', 'color' => '#ae3ec9', 'dashboard_card' => 'follow_up', 'capi_event' => 'Qualified Lead', 'sort_order' => 5, 'is_default' => false, 'is_system' => false, 'description' => 'Budget, timeline, and requirement verified'],
-            ['code' => 'SITE_VISIT_SCHEDULED', 'name' => 'SITE VISIT SCHEDULED', 'type' => 'open', 'color' => '#17a2b8', 'dashboard_card' => 'site_visit', 'capi_event' => null, 'sort_order' => 6, 'is_default' => false, 'is_system' => true, 'description' => 'Property site visit scheduled'],
-            ['code' => 'SITE_VISIT_DONE', 'name' => 'SITE VISIT DONE', 'type' => 'open', 'color' => '#0ca678', 'dashboard_card' => 'site_visit', 'capi_event' => 'Site Visit', 'sort_order' => 7, 'is_default' => false, 'is_system' => true, 'description' => 'Client completed property site visit'],
-            ['code' => 'SITE_VISIT_CANCELED', 'name' => 'SITE VISIT CANCELED', 'type' => 'open', 'color' => '#f76707', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 8, 'is_default' => false, 'is_system' => true, 'description' => 'Scheduled site visit was canceled'],
-            ['code' => 'NEGOTIATION_LEVEL', 'name' => 'NEGOTIATION LEVEL', 'type' => 'open', 'color' => '#6574cd', 'dashboard_card' => 'follow_up', 'capi_event' => null, 'sort_order' => 9, 'is_default' => false, 'is_system' => false, 'description' => 'Pricing and payment plan negotiation'],
-            ['code' => 'PROPERTY_BOOKED', 'name' => 'PROPERTY BOOKED', 'type' => 'won', 'color' => '#2fb344', 'dashboard_card' => 'booked', 'capi_event' => 'Booked', 'sort_order' => 10, 'is_default' => false, 'is_system' => true, 'description' => 'Property booked / deal closed won'],
-            ['code' => 'LOST', 'name' => 'LOST', 'type' => 'lost', 'color' => '#d63939', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 11, 'is_default' => false, 'is_system' => false, 'description' => 'Lead closed lost'],
+            ['code' => 'CONNECTED', 'name' => 'CONNECTED', 'type' => 'open', 'color' => '#0ca678', 'dashboard_card' => 'contacted', 'capi_event' => null, 'sort_order' => 2, 'is_default' => false, 'is_system' => true, 'description' => 'Call connected'],
+            ['code' => 'NOT_CONNECTED', 'name' => 'NOT CONNECTED', 'type' => 'open', 'color' => '#f76707', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 3, 'is_default' => false, 'is_system' => true, 'description' => 'Call not connected'],
+            ['code' => 'INTERESTED', 'name' => 'INTERESTED', 'type' => 'open', 'color' => '#f59f00', 'dashboard_card' => 'follow_up', 'capi_event' => 'Qualified Lead', 'sort_order' => 4, 'is_default' => false, 'is_system' => true, 'description' => 'Lead is interested'],
+            ['code' => 'NOT_INTERESTED', 'name' => 'NOT INTERESTED', 'type' => 'lost', 'color' => '#626976', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 5, 'is_default' => false, 'is_system' => true, 'description' => 'Lead is not interested'],
+            ['code' => 'PROPERTY_BOOKED', 'name' => 'BOOKED', 'type' => 'won', 'color' => '#2fb344', 'dashboard_card' => 'booked', 'capi_event' => 'Booked', 'sort_order' => 6, 'is_default' => false, 'is_system' => true, 'description' => 'Property booked'],
+            ['code' => 'LOST', 'name' => 'DEAL LOST', 'type' => 'lost', 'color' => '#d63939', 'dashboard_card' => null, 'capi_event' => null, 'sort_order' => 7, 'is_default' => false, 'is_system' => true, 'description' => 'Deal lost'],
         ];
 
         $statusMap = [];
@@ -161,7 +170,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // 5. Default Settings
-        CrmSetting::setValue('company_name', 'TPD Properties', 'general');
+        CrmSetting::setValue('company_name', 'Rainbow Properties', 'general');
         CrmSetting::setValue('currency', 'AED', 'general');
         CrmSetting::setValue('manager_team_only', '1', 'general');
         CrmSetting::setValue('duplicate_phone_rule', 'flag', 'general');
@@ -193,7 +202,8 @@ class DatabaseSeeder extends Seeder
                     'project_id' => $projectModels[0]->id,
                     'manager_id' => $manager1->id,
                     'agent_id' => $agent1->id,
-                    'status_code' => 'QUALIFIED',
+                    // 'status_code' => 'QUALIFIED',
+                    'status_code' => 'INTERESTED',
                     'meta_lead_id' => '982340010001',
                     'campaign_name' => 'TPD Marina 2BR Launch Q4',
                     'ad_set_name' => 'UAE High-Net-Worth Investors',
@@ -212,7 +222,8 @@ class DatabaseSeeder extends Seeder
                     'project_id' => $projectModels[1]->id,
                     'manager_id' => $manager1->id,
                     'agent_id' => $agent2->id,
-                    'status_code' => 'SITE_VISIT_DONE',
+                    // 'status_code' => 'SITE_VISIT_DONE',
+                    'status_code' => 'INTERESTED',
                     'meta_lead_id' => '982340010002',
                     'campaign_name' => 'TPD Creekside Luxury Villas',
                     'ad_set_name' => 'Europe Expat Buyers',
@@ -288,7 +299,8 @@ class DatabaseSeeder extends Seeder
                     'project_id' => $projectModels[0]->id,
                     'manager_id' => $manager1->id,
                     'agent_id' => $agent2->id,
-                    'status_code' => 'CONTACTED',
+                    // 'status_code' => 'CONTACTED',
+                    'status_code' => 'CONNECTED',
                     'meta_lead_id' => null,
                     'campaign_name' => null,
                     'ad_set_name' => null,
@@ -329,7 +341,8 @@ class DatabaseSeeder extends Seeder
                         'timeline' => 'Within 3 months',
                     ] : null,
                     'assigned_at' => $item['agent_id'] ? now()->subHours(4 - min($idx, 3)) : null,
-                    'first_response_at' => in_array($item['status_code'], ['CONTACTED', 'QUALIFIED', 'SITE_VISIT_DONE', 'PROPERTY_BOOKED'], true) ? now()->subHours(3) : null,
+                    // 'first_response_at' => in_array($item['status_code'], ['CONTACTED', 'QUALIFIED', 'SITE_VISIT_DONE', 'PROPERTY_BOOKED'], true) ? now()->subHours(3) : null,
+                    'first_response_at' => in_array($item['status_code'], ['CONNECTED', 'INTERESTED', 'PROPERTY_BOOKED'], true) ? now()->subHours(3) : null,
                     'created_by' => $superAdmin->id,
                 ]);
 
@@ -359,7 +372,8 @@ class DatabaseSeeder extends Seeder
                     ]);
                 }
 
-                if ($item['status_code'] === 'QUALIFIED') {
+                // if ($item['status_code'] === 'QUALIFIED') {
+                if ($item['status_code'] === 'INTERESTED') {
                     FollowUp::create([
                         'lead_id' => $lead->id,
                         'agent_id' => $item['agent_id'],
@@ -370,7 +384,8 @@ class DatabaseSeeder extends Seeder
                     ]);
                 }
 
-                if ($item['status_code'] === 'SITE_VISIT_DONE') {
+                // if ($item['status_code'] === 'SITE_VISIT_DONE') {
+                if ($item['client_name'] === 'Elena Petrova') {
                     SiteVisit::create([
                         'lead_id' => $lead->id,
                         'project_id' => $item['project_id'],

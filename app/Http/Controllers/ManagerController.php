@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use App\Mail\UserCredentialsMail;
+use Illuminate\Support\Facades\Log;
 
 class ManagerController extends Controller
 {
@@ -88,14 +90,23 @@ class ManagerController extends Controller
 
         AuditService::record('Manager', $manager->id, "{$manager->user_code} ({$manager->name})", 'created', null, [
             'panel_access' => $panelAccess,
-            'permissions' => $permissions,
+            'permissions' => $permissions
+            // 'pass' => $plainPassword
         ]);
 
-        if ($panelAccess) {
-            Mail::to($manager->email)->send(new WelcomeCredentialsMail($manager, $plainPassword));
-            $flash = "Manager {$manager->name} ({$manager->user_code}) created. Credentials emailed (dev preview password: {$plainPassword}).";
-        } else {
-            $flash = "Manager {$manager->name} ({$manager->user_code}) created without panel access.";
+        // if ($panelAccess) {
+        //     Mail::to($manager->email)->send(new WelcomeCredentialsMail($manager, $plainPassword));
+        //     $flash = "Manager {$manager->name} ({$manager->user_code}) created. Credentials emailed (dev preview password: {$plainPassword}).";
+        // } else {
+        //     $flash = "Manager {$manager->name} ({$manager->user_code}) created without panel access.";
+        // }
+        $flash = "Manager {$manager->name} ({$manager->user_code}) created.";
+        try {
+            Mail::to($manager->email)->send(new UserCredentialsMail($manager, $plainPassword));
+            $flash .= ' Credentials emailed.';
+        } catch (\Throwable $e) {
+            Log::error('Manager credentials mail failed: ' . $e->getMessage());
+            $flash .= ' But email could not be sent.';
         }
 
         return redirect()->route('managers.index')->with('success', $flash);

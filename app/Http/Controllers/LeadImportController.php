@@ -24,7 +24,7 @@ class LeadImportController extends Controller
 {
     public function index(): View
     {
-        $jobs = ImportJob::with('uploader')->latest()->limit(15)->get();
+        $jobs = ImportJob::with('uploader')->where('record_type', Lead::TYPE_LEAD)->latest()->limit(15)->get();
         $preview = session('import_preview');
 
         return view('leads.import', compact('jobs', 'preview'));
@@ -47,7 +47,7 @@ class LeadImportController extends Controller
         return response()->streamDownload(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
             $writer->save('php://output');
-        }, 'tpd_leads_import_template.xlsx', [
+        }, 'rainbow_properties_leads_import_template.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
@@ -130,7 +130,7 @@ class LeadImportController extends Controller
                 $errors[] = 'Active agent email not found';
             }
 
-            if ($phone !== '' && Lead::where('phone', $phone)->exists() && $duplicateRule === 'skip') {
+            if ($phone !== '' && Lead::leadsOnly()->where('phone', $phone)->exists() && $duplicateRule === 'skip') {
                 $errors[] = 'Duplicate phone (skipped by rule)';
             }
 
@@ -185,8 +185,19 @@ class LeadImportController extends Controller
         $user = $request->user();
         $successCount = 0;
 
+        // Create the job first so every imported lead can point back to it (leads.import_job_id)
+        $job = ImportJob::create([
+            'file_name' => $preview['file_name'],
+            'record_type' => Lead::TYPE_LEAD,
+            'uploaded_by' => $user->id,
+            'total_rows' => $preview['total_rows'],
+            'success_rows' => 0,
+            'failed_rows' => count($preview['invalid_rows']),
+            'error_report' => $preview['invalid_rows'],
+        ]);
+
         foreach ($preview['valid_rows'] as $row) {
-            $isDuplicate = Lead::where('phone', $row['phone'])->exists();
+            $isDuplicate = Lead::leadsOnly()->where('phone', $row['phone'])->exists();
 
             $lead = Lead::create([
                 'lead_code' => Lead::generateCode(),
@@ -206,6 +217,8 @@ class LeadImportController extends Controller
                 'assigned_at' => $row['agent_id'] ? now() : null,
                 'is_duplicate_flagged' => $isDuplicate,
                 'created_by' => $user->id,
+                'record_type' => Lead::TYPE_LEAD,
+                'import_job_id' => $job->id,
             ]);
 
             LeadLogService::record(
@@ -221,14 +234,7 @@ class LeadImportController extends Controller
             $successCount++;
         }
 
-        $job = ImportJob::create([
-            'file_name' => $preview['file_name'],
-            'uploaded_by' => $user->id,
-            'total_rows' => $preview['total_rows'],
-            'success_rows' => $successCount,
-            'failed_rows' => count($preview['invalid_rows']),
-            'error_report' => $preview['invalid_rows'],
-        ]);
+        $job->update(['success_rows' => $successCount]);
 
         session()->forget('import_preview');
 

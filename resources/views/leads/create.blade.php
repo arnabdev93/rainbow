@@ -59,15 +59,15 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label">Project</label>
-                    <select name="project_id" class="form-select">
-                        <option value="">Optional Project...</option>
-                        @foreach($projects as $p)
-                            <option value="{{ $p->id }}" {{ old('project_id') == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                <!--<div class="col-md-4">-->
+                <!--    <label class="form-label">Project</label>-->
+                <!--    <select name="project_id" class="form-select">-->
+                <!--        <option value="">Optional Project...</option>-->
+                <!--        @foreach($projects as $p)-->
+                <!--            <option value="{{ $p->id }}" {{ old('project_id') == $p->id ? 'selected' : '' }}>{{ $p->name }}</option>-->
+                <!--        @endforeach-->
+                <!--    </select>-->
+                <!--</div>-->
 
                 <div class="col-md-4">
                     <label class="form-label">Assign Manager</label>
@@ -106,10 +106,10 @@
                     </select>
                 </div>
 
-                <div class="col-md-12">
-                    <label class="form-label">Tags (comma-separated)</label>
-                    <input type="text" name="tags" value="{{ old('tags') }}" class="form-control" placeholder="Hot Lead, Cash Buyer, Investor">
-                </div>
+                <!--<div class="col-md-12">-->
+                <!--    <label class="form-label">Tags (comma-separated)</label>-->
+                <!--    <input type="text" name="tags" value="{{ old('tags') }}" class="form-control" placeholder="Hot Lead, Cash Buyer, Investor">-->
+                <!--</div>-->
             </div>
 
             <div class="mt-4 d-flex justify-content-end gap-2">
