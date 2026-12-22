@@ -40,6 +40,9 @@ Route::prefix('v1/agent')->name('api.v1.agent.')->group(function () {
         Route::get('/leads/{lead}/documents/{document}/download', [AgentLeadController::class, 'downloadDocument'])->name('leads.documents.download');
         Route::post('/leads/{lead}/notes', [AgentLeadController::class, 'addNote'])->name('leads.notes.store');
         Route::post('/leads/{lead}/interest-form', [AgentLeadController::class, 'saveInterestForm'])->name('leads.interest-form');
+        // upload documents
+        Route::post('leads/{lead}/documents', [AgentLeadController::class, 'uploadDocument'])
+        ->name('leads.documents.store');
 
         // Tap-to-Call, Call Logs, Post-Call Workflow & Pending Updates
         Route::post('/leads/{lead}/tap-to-call', [AgentCallController::class, 'initiateCall'])->name('leads.tap-to-call');

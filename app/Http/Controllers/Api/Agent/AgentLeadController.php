@@ -258,7 +258,7 @@ class AgentLeadController extends Controller
         if ($document && ! $statusChanges) {
             LeadLogService::record($lead, 'document_uploaded', null, $document->original_name, $note, $agent, document: $document);
         }
-        
+
         $lead->refresh()->load(['status', 'leadSource', 'project', 'openFollowUps']);
         return response()->json([
             'success' => true,
@@ -267,6 +267,29 @@ class AgentLeadController extends Controller
                 'document' => $document ? $this->formatDocument($document) : null,
             ]),
         ]);
+    }
+    //upload document
+    public function uploadDocument(Request $request, Lead $lead): JsonResponse
+    {
+        /** @var User $agent */
+        $agent = $request->user();
+        $this->authorizeLeadOwnership($agent, $lead);
+
+        $validated = $request->validate([
+            'document' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        // Current status (if any) is only saved on the document row; the lead is not changed.
+        $document = $this->storeDocument($request, $lead, $lead->status, $agent);
+
+        LeadLogService::record($lead, 'document_uploaded', null, $document->original_name, $validated['note'] ?? null, $agent, document: $document);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Document uploaded.',
+            'data' => $this->formatDocument($document),
+        ], 201);
     }
 
     public function downloadDocument(Request $request, Lead $lead, LeadDocument $document): StreamedResponse
@@ -416,7 +439,7 @@ class AgentLeadController extends Controller
 
         DB::transaction(function () use ($lead, $agent, $data,$request) {
             // LeadInterestForm::updateOrCreate(['lead_id' => $lead->id], $data + ['agent_id' => $agent->id]);
-            
+
             $form = new LeadInterestForm;
             $form->purpose = $request->purpose;
             $form->property_type = $request->property_type;

@@ -255,7 +255,12 @@
                             <span class="nav-link-title">Lead Management</span>
                         </a>
                     </li>
-
+                    <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">
+                            <span class="nav-link-icon"><i class="ti ti-chart-bar"></i></span>
+                            <span class="nav-link-title">Reports & Analytics</span>
+                        </a>
+                    </li>
                     <!--<li class="nav-item">-->
                     <!--    <a class="nav-link {{ request()->routeIs('follow-ups.*') ? 'active' : '' }}" href="{{ route('follow-ups.index') }}">-->
                     <!--        <span class="nav-link-icon"><i class="ti ti-bell-ringing"></i></span>-->
@@ -269,64 +274,56 @@
                     <!--        <span class="nav-link-title">Site Visits</span>-->
                     <!--    </a>-->
                     <!--</li>-->
+                    @if($u->isSuperAdmin())
 
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('clients.*') ? 'active' : '' }}" href="{{ route('clients.index') }}">
-                            <span class="nav-link-icon"><i class="ti ti-briefcase"></i></span>
-                            <span class="nav-link-title">Clients & Deals</span>
-                        </a>
-                    </li>
-
-                    @if($u->hasPermission(\App\Models\User::PERM_MANAGE_MANAGERS))
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('clients.*') ? 'active' : '' }}" href="{{ route('clients.index') }}">
+                                <span class="nav-link-icon"><i class="ti ti-briefcase"></i></span>
+                                <span class="nav-link-title">Clients & Deals</span>
+                            </a>
+                        </li>
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('managers.*') ? 'active' : '' }}" href="{{ route('managers.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-user-shield"></i></span>
                                 <span class="nav-link-title">Managers</span>
                             </a>
                         </li>
-                    @endif
-
-                    @if($u->hasPermission(\App\Models\User::PERM_MANAGE_AGENTS))
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('agents.*') ? 'active' : '' }}" href="{{ route('agents.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-headset"></i></span>
                                 <span class="nav-link-title">Agents</span>
                             </a>
                         </li>
-                    @endif
 
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}" href="{{ route('reports.index') }}">
-                            <span class="nav-link-icon"><i class="ti ti-chart-bar"></i></span>
-                            <span class="nav-link-title">Reports & Analytics</span>
-                        </a>
-                    </li>
-
-                    @if($u->isSuperAdmin() || $u->isManager())
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('audit.*') ? 'active' : '' }}" href="{{ route('audit.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-history"></i></span>
                                 <span class="nav-link-title">Audit Trail</span>
                             </a>
                         </li>
-                    @endif
-                    @if($u->isSuperAdmin() || $u->isManager())
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('user-data.*') ? 'active' : '' }}" href="{{ route('user-data.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-database-import"></i></span>
                                 <span class="nav-link-title">My Data</span>
                             </a>
                         </li>
-                    @endif
 
-                    @if($u->isSuperAdmin())
+
                         <li class="nav-item mt-3">
                             <div class="px-3 text-uppercase text-secondary small fw-bold mb-1">Admin Configuration</div>
                         </li>
+                        {{--
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('adsets.*') ? 'active' : '' }}" href="{{ route('adsets.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-ad-2"></i></span>
                                 <span class="nav-link-title">Ad Sets</span>
+                            </a>
+                        </li>
+                        --}}
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('ads.*') ? 'active' : '' }}" href="{{ route('ads.index') }}">
+                                <span class="nav-link-icon"><i class="ti ti-speakerphone"></i></span>
+                                <span class="nav-link-title">Ads</span>
                             </a>
                         </li>
                         <li class="nav-item">

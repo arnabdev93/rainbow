@@ -16,7 +16,8 @@ class MetaLeadService
     public function __construct(
         protected LeadAssignmentService $assignmentService,
         protected MetaCapiService $capiService,
-        protected AdSetService $adSetService
+        protected AdSetService $adSetService,
+        protected AdService $adService
     ) {}
 
     public function processWebhookPayload(array $payload): array
@@ -155,6 +156,7 @@ class MetaLeadService
             'manager_id' => $metaForm?->manager_id,
             'meta_campaign_id' => isset($data['campaign_id']) ? (string) $data['campaign_id'] : null,
             'meta_adset_id' => isset($data['adset_id']) ? (string) $data['adset_id'] : null,
+            'meta_ad_id' => isset($data['ad_id']) ? (string) $data['ad_id'] : null,
             'campaign_name' => $data['campaign_name'] ?? ($data['campaign_id'] ?? null),
             'ad_set_name' => $data['adset_name'] ?? ($data['adset_id'] ?? null),
             'ad_name' => $data['ad_name'] ?? ($data['ad_id'] ?? null),
@@ -193,6 +195,31 @@ class MetaLeadService
             $adSetName = $adSet->name; // prefer the real name over a bare id
         }
 
+        // Resolve the Ad (auto-creates it if new). Routing priority: Ad > Ad Set > lead form default.
+        $ad = $this->adService->resolveForIncoming(
+            $data['meta_ad_id'] ?? null,
+            $data['ad_name'] ?? null,
+            $adSet,
+            $data['meta_campaign_id'] ?? null,
+            $data['campaign_name'] ?? null
+        );
+        $adManager = $this->adService->routingManager($ad);
+
+        if ($adManager) {
+            $routeManager = $adManager;
+            $routeAgent = $this->adService->routingAgent($ad, $adManager);
+            $routeSource = "Ad \"{$ad->name}\"";
+        } else {
+            $routeManager = $adSetManager;
+            $routeAgent = $this->adSetService->routingAgent($adSet, $adSetManager);
+            $routeSource = $adSetManager ? "Ad Set \"{$adSet->name}\"" : null;
+        }
+
+        $adName = $data['ad_name'] ?? null;
+        if ($ad && (! $adName || $adName === ($data['meta_ad_id'] ?? null))) {
+            $adName = $ad->name; // prefer the real name over a bare id
+        }
+
         $normalizedPhone = PhoneNormalizer::normalize($data['phone'] ?? '');
         $duplicateRule = CrmSetting::getValue('duplicate_phone_rule', 'flag'); // skip, update, flag
 
@@ -210,7 +237,9 @@ class MetaLeadService
                     'ad_set_name' => $adSetName ?? $existingByPhone->ad_set_name,
                     'ad_set_id' => $adSet?->id ?? $existingByPhone->ad_set_id,
                     'meta_adset_id' => $data['meta_adset_id'] ?? $existingByPhone->meta_adset_id,
-                    'ad_name' => $data['ad_name'] ?? $existingByPhone->ad_name,
+                    'ad_name' => $adName ?? $existingByPhone->ad_name,
+                    'ad_id' => $ad?->id ?? $existingByPhone->ad_id,
+                    'meta_ad_id' => $data['meta_ad_id'] ?? $existingByPhone->meta_ad_id,
                     'form_name' => $data['form_name'] ?? $existingByPhone->form_name,
                     'form_answers' => $data['form_answers'] ?? $existingByPhone->form_answers,
                 ]);
@@ -238,16 +267,18 @@ class MetaLeadService
             'budget_text' => $data['budget_text'] ?? null,
             'preferred_location' => $data['preferred_location'] ?? null,
             'property_type' => $data['property_type'] ?? null,
-            // Ad Set routing wins over the form-level default manager/project.
-            'project_id' => $adSet?->project_id ?? $data['project_id'] ?? null,
-            'manager_id' => $adSetManager?->id ?? $data['manager_id'] ?? null,
+            // Ad routing wins over Ad Set routing, which wins over the form-level default manager/project.
+            'project_id' => $ad?->project_id ?? $adSet?->project_id ?? $data['project_id'] ?? null,
+            'manager_id' => $routeManager?->id ?? $data['manager_id'] ?? null,
             'lead_status_id' => $defaultStatus->id,
             'meta_lead_id' => $metaLeadId ?: null,
             'campaign_name' => $data['campaign_name'] ?? null,
             'ad_set_name' => $adSetName,
             'ad_set_id' => $adSet?->id,
             'meta_adset_id' => $data['meta_adset_id'] ?? null,
-            'ad_name' => $data['ad_name'] ?? null,
+            'ad_name' => $adName,
+            'ad_id' => $ad?->id,
+            'meta_ad_id' => $data['meta_ad_id'] ?? null,
             'form_name' => $data['form_name'] ?? null,
             'form_answers' => $data['form_answers'] ?? null,
             'is_duplicate_flagged' => $isDuplicateFlagged,
@@ -259,20 +290,19 @@ class MetaLeadService
             actionType: 'meta_captured',
             oldValue: null,
             newValue: $defaultStatus->name,
-            note: "Captured automatically from Meta Lead Ads (Campaign: " . ($lead->campaign_name ?? 'N/A') . ", Ad Set: " . ($lead->ad_set_name ?? 'N/A') . ")"
-                . ($adSetManager ? ". Routed to manager {$adSetManager->name} via Ad Set." : '.'),
+            note: "Captured automatically from Meta Lead Ads (Campaign: " . ($lead->campaign_name ?? 'N/A') . ", Ad Set: " . ($lead->ad_set_name ?? 'N/A') . ", Ad: " . ($lead->ad_name ?? 'N/A') . ")"
+                . ($routeManager ? ". Routed to manager {$routeManager->name} via {$routeSource}." : '.'),
             actor: $actor
         );
 
-        // An agent fixed on the Ad Set wins; otherwise optional Round Robin (within the manager's agents)
-        $adSetAgent = $this->adSetService->routingAgent($adSet, $adSetManager);
-        if ($adSetAgent) {
+        // An agent fixed on the Ad (or, failing that, the Ad Set) wins; otherwise optional Round Robin (within the manager's agents)
+        if ($routeAgent) {
             $this->assignmentService->assign(
                 lead: $lead,
-                manager: $adSetManager,
-                agent: $adSetAgent,
+                manager: $routeManager,
+                agent: $routeAgent,
                 actor: null,
-                note: "Assigned to {$adSetAgent->name} via Ad Set \"{$adSet->name}\""
+                note: "Assigned to {$routeAgent->name} via {$routeSource}"
             );
         } else {
             $this->assignmentService->autoAssignIfEnabled($lead);

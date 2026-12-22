@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ActivityController;
+use App\Http\Controllers\AdController;
 use App\Http\Controllers\AdSetController;
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\AuthController;
@@ -125,7 +126,7 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
 
     // Audit Trail (Super Admin sees all, Manager sees own team)
     Route::middleware('role:super_admin,manager')->get('/audit-trail', [SettingsController::class, 'auditTrail'])->name('audit.index');
-
+    /*
     // Ad Sets: Meta sync, manual CRUD, manager assignment (Super Admin only)
     Route::middleware('role:super_admin')->prefix('adsets')->name('adsets.')->group(function () {
         Route::get('/', [AdSetController::class, 'index'])->name('index');
@@ -137,6 +138,19 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
         Route::post('/{adSet}/assign', [AdSetController::class, 'assign'])->name('assign');
         Route::post('/{adSet}/toggle-auto-assign', [AdSetController::class, 'toggleAutoAssign'])->name('toggle-auto-assign');
         Route::delete('/{adSet}', [AdSetController::class, 'destroy'])->name('destroy');
+    });
+    */
+    // Ads: Meta sync, manual CRUD, manager/agent assignment (Super Admin only)
+    Route::middleware('role:super_admin')->prefix('ads')->name('ads.')->group(function () {
+        Route::get('/', [AdController::class, 'index'])->name('index');
+        Route::get('/create', [AdController::class, 'create'])->name('create');
+        Route::post('/', [AdController::class, 'store'])->name('store');
+        Route::post('/sync', [AdController::class, 'sync'])->name('sync');
+        Route::get('/{ad}/edit', [AdController::class, 'edit'])->name('edit');
+        Route::put('/{ad}', [AdController::class, 'update'])->name('update');
+        Route::post('/{ad}/assign', [AdController::class, 'assign'])->name('assign');
+        Route::post('/{ad}/toggle-auto-assign', [AdController::class, 'toggleAutoAssign'])->name('toggle-auto-assign');
+        Route::delete('/{ad}', [AdController::class, 'destroy'])->name('destroy');
     });
 
     // Admin Settings (Super Admin only)

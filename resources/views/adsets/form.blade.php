@@ -70,16 +70,16 @@
                     </select>
                     <div class="form-hint" id="agentHint">Pick an agent to send every lead of this ad set straight to them. Only the selected manager's agents are listed.</div>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label">Project <span class="text-secondary">(optional)</span></label>
-                    <select name="project_id" class="form-select">
-                        <option value="">— None —</option>
-                        @foreach($projects as $p)
-                            <option value="{{ $p->id }}" {{ (string) old('project_id', $adSet->project_id) === (string) $p->id ? 'selected' : '' }}>{{ $p->name }}</option>
-                        @endforeach
-                    </select>
-                    <div class="form-hint">Set on new leads from this ad set (overrides the lead form's project).</div>
-                </div>
+                <!--<div class="col-md-6">-->
+                <!--    <label class="form-label">Project <span class="text-secondary">(optional)</span></label>-->
+                <!--    <select name="project_id" class="form-select">-->
+                <!--        <option value="">— None —</option>-->
+                <!--        @foreach($projects as $p)-->
+                <!--            <option value="{{ $p->id }}" {{ (string) old('project_id', $adSet->project_id) === (string) $p->id ? 'selected' : '' }}>{{ $p->name }}</option>-->
+                <!--        @endforeach-->
+                <!--    </select>-->
+                <!--    <div class="form-hint">Set on new leads from this ad set (overrides the lead form's project).</div>-->
+                <!--</div>-->
 
                 <div class="col-md-12">
                     <label class="form-check form-switch">

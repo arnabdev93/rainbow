@@ -15,12 +15,12 @@
             <i class="ti ti-layout-kanban me-1"></i> Board
         </a>
     </div>
-
+    @if(!auth()->user()->isManager())
     <a href="{{ route('reports.export', request()->query()) }}" class="btn btn-outline-success">
         <i class="ti ti-file-spreadsheet me-1"></i> Export Excel
     </a>
-
-    @if(!auth()->user()->isAgent())
+    @endif
+    @if(!auth()->user()->isAgent() && !auth()->user()->isManager())
         <a href="{{ route('leads.import.index') }}" class="btn btn-outline-primary">
             <i class="ti ti-upload me-1"></i> Bulk Import
         </a>

@@ -1339,6 +1339,92 @@
         }
       }
     },
+    "/api/v1/agent/leads/{lead}/documents": {
+    "post": {
+        "tags": [
+        "3. My Leads"
+        ],
+        "summary": "Upload Lead Document",
+        "description": "Uploads a document to a lead without changing its status. The document is saved with the lead's current status.",
+        "security": [
+        {
+            "bearerAuth": []
+        }
+        ],
+        "parameters": [
+        {
+            "name": "lead",
+            "in": "path",
+            "required": true,
+            "schema": {
+            "type": "integer"
+            }
+        }
+        ],
+        "requestBody": {
+        "required": true,
+        "content": {
+            "multipart/form-data": {
+            "schema": {
+                "type": "object",
+                "required": [
+                "document"
+                ],
+                "properties": {
+                "document": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Required. jpg, jpeg, png or pdf, max 10 MB."
+                },
+                "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "example": "Passport copy"
+                }
+                }
+            }
+            }
+        }
+        },
+        "responses": {
+        "201": {
+            "description": "Document uploaded",
+            "content": {
+            "application/json": {
+                "schema": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                    "type": "boolean",
+                    "example": true
+                    },
+                    "message": {
+                    "type": "string",
+                    "example": "Document uploaded."
+                    },
+                    "data": {
+                    "$ref": "#/components/schemas/LeadDocument"
+                    }
+                }
+                }
+            }
+            }
+        },
+        "403": {
+            "description": "Forbidden"
+        },
+        "404": {
+            "description": "Lead not found"
+        },
+        "422": {
+            "description": "Invalid or missing document"
+        },
+        "500": {
+            "description": "Document could not be saved"
+        }
+        }
+    }
+    },
     "/api/v1/agent/leads/{lead}/documents/{document}/download": {
       "get": {
         "tags": [
