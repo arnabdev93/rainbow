@@ -87,12 +87,8 @@ Route::middleware(['auth', 'active.panel'])->group(function () {
         Route::post('/{lead}/notes', [LeadController::class, 'addNote'])->name('notes');
         Route::post('/{lead}/tags', [LeadController::class, 'updateTags'])->name('tags');
         Route::get('/{lead}/logs/{log}/document', [LeadController::class, 'downloadLogDocument'])->name('logs.document');
-
         Route::get('{lead}/documents/{document}', [LeadController::class, 'downloadDocument'])
         ->name('documents.download');
-
-
-
         // Lead Activities
         Route::post('/{lead}/calls', [ActivityController::class, 'storeCall'])->name('calls.store');
         Route::post('/{lead}/follow-ups', [ActivityController::class, 'storeFollowUp'])->name('follow-ups.store');
