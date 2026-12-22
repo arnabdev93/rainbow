@@ -26,4 +26,8 @@ class LeadDocument extends Model
     {
         return $this->belongsTo(User::class, 'uploaded_by');
     }
+    public function status()
+    {
+        return $this->belongsTo(LeadStatus::class, 'lead_status_id');
+    }
 }

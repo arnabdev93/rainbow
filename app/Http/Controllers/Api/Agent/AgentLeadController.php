@@ -280,8 +280,8 @@ class AgentLeadController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        // Current status (if any) is only saved on the document row; the lead is not changed.
-        $document = $this->storeDocument($request, $lead, $lead->status, $agent);
+        // $document = $this->storeDocument($request, $lead, $lead->status, $agent);
+        $document = $this->storeDocument($request, $lead, null, $agent);
 
         LeadLogService::record($lead, 'document_uploaded', null, $document->original_name, $validated['note'] ?? null, $agent, document: $document);
 
@@ -299,8 +299,7 @@ class AgentLeadController extends Controller
 
         return Storage::disk('local')->download($document->storage_path, $document->original_name);
     }
-
-    protected function storeDocument(Request $request, Lead $lead, LeadStatus $status, User $agent): LeadDocument
+    protected function storeDocument(Request $request, Lead $lead, ?LeadStatus $status, User $agent): LeadDocument
     {
         $file = $request->file('document');
         $path = $file->store("lead_documents/{$lead->id}", 'local');
@@ -308,7 +307,7 @@ class AgentLeadController extends Controller
 
         $document = LeadDocument::create([
             'lead_id' => $lead->id,
-            'lead_status_id' => $status->id,
+            'lead_status_id' => $status?->id,
             'original_name' => $file->getClientOriginalName(),
             'file_type' => strtolower($file->getClientOriginalExtension()),
             'file_size' => $file->getSize(),

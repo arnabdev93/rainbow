@@ -24,6 +24,8 @@ use App\Services\DateRanger;
 use Illuminate\Support\Facades\Storage;
 use App\Helpers\FirebasePushHelper;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Models\LeadDocument;
+
 class LeadController extends Controller
 {
     private const BOARD_PAGE_SIZE = 25;
@@ -318,6 +320,8 @@ class LeadController extends Controller
             'siteVisits.agent',
             'client',
             'capiEvents',
+            'documents.uploader',
+            'documents.status',
         ]);
 
         $statuses = LeadStatus::active()->ordered()->get();
@@ -330,6 +334,13 @@ class LeadController extends Controller
         $projects = Project::active()->orderBy('name')->get();
         $interestForm = LeadInterestForm::where('lead_id', $lead->id)->orderBy('id','DESC')->get();
         return view('leads.show', compact('lead', 'statuses', 'managers', 'agents', 'projects','interestForm'));
+    }
+    public function downloadDocument(Request $request, Lead $lead, LeadDocument $document): StreamedResponse
+    {
+        $this->authorizeLeadAccess($request->user(), $lead);
+        abort_unless((int) $document->lead_id === (int) $lead->id, 404);
+
+        return Storage::disk('local')->download($document->storage_path, $document->original_name);
     }
 
     public function updateStatus(Request $request, Lead $lead, LeadStatusService $statusService): RedirectResponse|JsonResponse

@@ -311,6 +311,42 @@
                 </div>
             </div>
         @endif
+        @if($lead->documents->isNotEmpty())
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h3 class="card-title">Documents</h3>
+                    <span class="badge bg-primary-lt ms-auto">{{ $lead->documents->count() }}</span>
+                </div>
+                <div class="list-group list-group-flush interest-list">
+                    @foreach($lead->documents->sortByDesc('id') as $doc)
+                        <div class="list-group-item">
+                            @if($doc->status)
+                                <div class="mb-1">
+                                    <span class="status-pill" style="background-color: {{ $doc->status->color ?? '#626976' }}">
+                                        {{ $doc->status->name }}
+                                    </span>
+                                </div>
+                            @endif
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <a href="{{ route('leads.documents.download', [$lead, $doc]) }}" class="text-reset fw-semibold text-break min-w-0">
+                                    <i class="ti ti-file me-1"></i>{{ $doc->original_name }}
+                                </a>
+                                <a href="{{ route('leads.documents.download', [$lead, $doc]) }}" class="btn btn-sm btn-outline-primary flex-shrink-0" title="Download">
+                                    <i class="ti ti-download"></i>
+                                </a>
+                            </div>
+                            <div class="small text-secondary">
+                                {{ $doc->created_at?->format('d M Y, H:i') }}
+                                · {{ number_format($doc->file_size / 1024, 1) }} KB
+                                @if($doc->uploader)
+                                    · {{ $doc->uploader->name }}
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
         {{--
         @if($interestForm)
             <div class="card mb-3">
