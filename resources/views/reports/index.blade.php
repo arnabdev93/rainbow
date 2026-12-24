@@ -86,7 +86,12 @@
 <div class="row row-cards mb-3">
     <div class="col-lg-4">
         <div class="card h-100">
-            <div class="card-header"><h3 class="card-title">Leads by Source</h3></div>
+            <div class="card-header">
+                <h3 class="card-title">Leads by Source</h3>
+                <div class="card-actions">
+                    <span class="badge bg-blue-lt fs-4">Total: @if($bySource->isNotEmpty()) {{ number_format($bySource->sum('total')) }} @else 0 @endif</span>
+                </div>
+            </div>
             <div class="table-responsive">
                 <table class="table table-vcenter card-table">
                     <thead><tr><th>Source</th><th class="text-end">Leads</th></tr></thead>
@@ -107,7 +112,12 @@
 
     <div class="col-lg-4">
         <div class="card h-100">
-            <div class="card-header"><h3 class="card-title">Top Meta Campaigns</h3></div>
+            <div class="card-header">
+                <h3 class="card-title">Top Meta Campaigns</h3>
+                <div class="card-actions">
+                    <span class="badge bg-blue-lt fs-4">Total: @if($byCampaign->isNotEmpty()) {{ number_format($byCampaign->sum('total')) }} @else 0 @endif</span>
+                </div>
+            </div>
             <div class="table-responsive">
                 <table class="table table-vcenter card-table">
                     <thead><tr><th>Campaign</th><th class="text-end">Leads</th></tr></thead>

@@ -30,8 +30,9 @@
                     </select>
                 </div>
             @endif
-            <div class="col-md-2">
+            <div class="col-md-2 d-flex gap-1">
                 <button type="submit" class="btn btn-sm btn-primary w-100">Filter</button>
+                <a href="{{ route('clients.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
             </div>
         </form>
     </div>

@@ -18,8 +18,9 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-2 d-flex gap-1">
                 <button type="submit" class="btn btn-sm btn-primary w-100">Filter</button>
+                <a href="{{ route('audit.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
             </div>
             <div class="col-md-3 text-end small text-secondary">
                 <i class="ti ti-lock me-1"></i> Read-Only Append-Only Audit Log

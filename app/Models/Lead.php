@@ -213,7 +213,7 @@ class Lead extends Model
         $next = (int) (self::max('id') ?? 0) + 1;
 
         do {
-            $code = sprintf('TPD-%05d', $next);
+            $code = sprintf('RP-%05d', $next);
             $next++;
         } while (self::where('lead_code', $code)->exists());
 

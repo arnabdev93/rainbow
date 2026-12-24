@@ -221,6 +221,33 @@
             }
             .ts-dropdown .option { padding: .25rem .6rem; background: #fff; }
             .ts-dropdown .option.active { background: #FBF6EA; color: #9A7420; }
+            /*NEW add for option-group*/
+            /*.ts-dropdown .ts-dropdown-content { max-height: 320px; padding: 0 0 4px; }
+            .ts-dropdown .optgroup { margin: 0; padding: 0; border: 0; }
+            .ts-dropdown .optgroup-header {
+                position: sticky; top: 0; z-index: 1;
+                padding: .35rem .6rem;
+                background: #F4EEDD; color: #7A5C18;
+                font-size: .7rem; font-weight: 700;
+                letter-spacing: .05em; text-transform: uppercase;
+            }
+            .ts-dropdown .optgroup .option { padding-left: 1.1rem; }
+            .ts-dropdown .dropdown-input-wrap { padding: 6px; }
+            .ts-dropdown .dropdown-input { border: 1px solid #dadfe5; border-radius: 4px; padding: .3rem .5rem; }*/
+
+            .ts-dropdown .optgroup,
+            .ts-dropdown .optgroup:not(:first-child) {
+                margin: 0 !important;
+                padding: 0 !important;
+                border: 0 !important;
+            }
+            .ts-dropdown .optgroup::before,
+            .ts-dropdown .optgroup::after { display: none !important; }
+            .ts-dropdown .optgroup-header { margin: 0 !important; line-height: 1.2; top: 0; z-index: 1;
+                padding: .35rem .6rem;
+                background: #F4EEDD; color: #7A5C18;
+                font-size: .7rem; font-weight: 700;
+                letter-spacing: .05em; text-transform: uppercase; }
         /*For Select2 custom css - END*/
     </style>
     @stack('styles')
@@ -275,7 +302,7 @@
                     <!--    </a>-->
                     <!--</li>-->
                     @if($u->isSuperAdmin())
-
+                    
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('clients.*') ? 'active' : '' }}" href="{{ route('clients.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-briefcase"></i></span>
@@ -294,21 +321,22 @@
                                 <span class="nav-link-title">Agents</span>
                             </a>
                         </li>
-
+                    
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('audit.*') ? 'active' : '' }}" href="{{ route('audit.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-history"></i></span>
                                 <span class="nav-link-title">Audit Trail</span>
                             </a>
                         </li>
+                        {{--
                         <li class="nav-item">
                             <a class="nav-link {{ request()->routeIs('user-data.*') ? 'active' : '' }}" href="{{ route('user-data.index') }}">
                                 <span class="nav-link-icon"><i class="ti ti-database-import"></i></span>
-                                <span class="nav-link-title">My Data</span>
+                                <span class="nav-link-title">Third Party Leads Import</span>
                             </a>
                         </li>
-
-
+                        --}}
+                    
                         <li class="nav-item mt-3">
                             <div class="px-3 text-uppercase text-secondary small fw-bold mb-1">Admin Configuration</div>
                         </li>
@@ -472,6 +500,7 @@ document.querySelectorAll('select.js-select').forEach(el => {
         maxOptions: null,                // don't cap the list
         dropdownParent: 'body',
         plugins: el.multiple ? ['remove_button'] : [],
+        lockOptgroupOrder: true,
     });
 });
 </script>

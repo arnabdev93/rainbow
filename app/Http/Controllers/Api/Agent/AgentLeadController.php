@@ -10,6 +10,7 @@ use App\Models\LeadDocument;
 use App\Models\LeadNote;
 use App\Models\LeadStatus;
 use App\Models\User;
+use App\Models\Client;
 use App\Services\LeadLogService;
 use App\Services\LeadStatusService;
 use Illuminate\Http\JsonResponse;
@@ -253,12 +254,44 @@ class AgentLeadController extends Controller
 
         $statusChanges = $lead->status?->id !== $newStatus->id;
         $statusService->changeStatus($lead, $newStatus, $agent, $note, $document);
+        /* Convert to Client if lead booked - START */
+            if($newStatus->code === 'PROPERTY_BOOKED'){
+                if (!$lead->client) {
+                    $requirements = collect([
+                        $lead->property_type ? "Property Type: {$lead->property_type}" : null,
+                        $lead->preferred_location ? "Preferred Location: {$lead->preferred_location}" : null,
+                        "Budget: {$lead->formattedBudget()}",
+                        $lead->project ? "Project: {$lead->project->name}" : null,
+                    ])->filter()->implode(' | ');
+                    $client = Client::create([
+                        'client_code' => Client::generateCode(),
+                        'lead_id' => $lead->id,
+                        'name' => $lead->client_name,
+                        'phone' => $lead->phone,
+                        'email' => $lead->email,
+                        'requirements' => $requirements,
+                        'manager_id' => $lead->manager_id,
+                        'agent_id' => $lead->agent_id,
+                        'created_by' => $agent->id,
+                    ]);
 
+                    LeadLogService::record(
+                        $lead,
+                        'converted_to_client',
+                        null,
+                        $client->client_code,
+                        "Lead converted to Client {$client->client_code}",
+                        $agent
+                    );
+
+                }
+            }
+        /* Convert to Client if lead booked - END */
         // No status entry is written when the status stays the same, so log the upload itself.
         if ($document && ! $statusChanges) {
             LeadLogService::record($lead, 'document_uploaded', null, $document->original_name, $note, $agent, document: $document);
         }
-
+        
         $lead->refresh()->load(['status', 'leadSource', 'project', 'openFollowUps']);
         return response()->json([
             'success' => true,
@@ -280,7 +313,6 @@ class AgentLeadController extends Controller
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        // $document = $this->storeDocument($request, $lead, $lead->status, $agent);
         $document = $this->storeDocument($request, $lead, null, $agent);
 
         LeadLogService::record($lead, 'document_uploaded', null, $document->original_name, $validated['note'] ?? null, $agent, document: $document);
@@ -299,6 +331,7 @@ class AgentLeadController extends Controller
 
         return Storage::disk('local')->download($document->storage_path, $document->original_name);
     }
+
     protected function storeDocument(Request $request, Lead $lead, ?LeadStatus $status, User $agent): LeadDocument
     {
         $file = $request->file('document');
@@ -438,7 +471,7 @@ class AgentLeadController extends Controller
 
         DB::transaction(function () use ($lead, $agent, $data,$request) {
             // LeadInterestForm::updateOrCreate(['lead_id' => $lead->id], $data + ['agent_id' => $agent->id]);
-
+            
             $form = new LeadInterestForm;
             $form->purpose = $request->purpose;
             $form->property_type = $request->property_type;

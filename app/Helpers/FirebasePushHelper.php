@@ -64,12 +64,12 @@ class FirebasePushHelper
                 ]);
 
             if ($response->failed()) {
-                Log::warning('FCM push failed: ' . $response->body());
+                // Log::warning('FCM push failed: ' . $response->body());
             }
 
             return $response->successful();
         } catch (\Throwable $e) {
-            Log::warning('FCM push error: ' . $e->getMessage());
+            // Log::warning('FCM push error: ' . $e->getMessage());
             return false;
         }
     }

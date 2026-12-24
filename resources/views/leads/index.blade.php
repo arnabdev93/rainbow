@@ -15,14 +15,15 @@
             <i class="ti ti-layout-kanban me-1"></i> Board
         </a>
     </div>
-    @if(!auth()->user()->isManager())
-    <a href="{{ route('reports.export', request()->query()) }}" class="btn btn-outline-success">
-        <i class="ti ti-file-spreadsheet me-1"></i> Export Excel
-    </a>
-    @endif
-    @if(!auth()->user()->isAgent() && !auth()->user()->isManager())
+    @if(auth()->user()->isSuperAdmin())
+        <a href="{{ route('reports.export', request()->query()) }}" class="btn btn-outline-success">
+            <i class="ti ti-file-spreadsheet me-1"></i> Export Excel
+        </a>
         <a href="{{ route('leads.import.index') }}" class="btn btn-outline-primary">
             <i class="ti ti-upload me-1"></i> Bulk Import
+        </a>
+        <a href="{{ route('user-data.index') }}" class="btn btn-outline-primary">
+            <i class="ti ti-upload me-1"></i> Third Party Bulk Import
         </a>
         <a href="{{ route('leads.create') }}" class="btn btn-primary">
             <i class="ti ti-plus me-1"></i> Create New Lead
@@ -326,9 +327,22 @@
                             </td>
                             <td>
                                 <div class="small">{{ $lead->manager?->name ?? '—' }}</div>
+                                @if($lead->agent)
+                                    <div class="fw-medium small">{{ $lead->agent->name }}</div>
+                                @else
+                                    <button type="button" class="btn btn-link btn-sm p-0 fw-medium text-warning"
+                                            data-bs-toggle="modal" data-bs-target="#leadAssignModal"
+                                            data-action="{{ route('leads.assignment', $lead) }}"
+                                            data-name="{{ $lead->client_name }}"
+                                            data-manager="{{ $lead->manager_id }}">
+                                        Unassigned
+                                    </button>
+                                @endif
+                                {{--
                                 <div class="fw-medium small {{ $lead->agent ? '' : 'text-warning' }}">
                                     {{ $lead->agent?->name ?? 'Unassigned' }}
                                 </div>
+                                --}}
                             </td>
                             <td>
                                 <span class="status-pill" style="background-color: {{ $lead->status?->color ?? '#626976' }}">
@@ -363,6 +377,43 @@
     @if(!auth()->user()->isAgent())
         </form>
     @endif
+
+    <div class="modal modal-blur fade" id="leadAssignModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="POST" id="leadAssignForm" class="modal-content">
+                @csrf
+                <div class="modal-header">
+                    <h5 class="modal-title">Assign lead: <span id="leadAssignName"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Manager <span class="text-danger">*</span></label>
+                    @if(auth()->user()->isSuperAdmin())
+                        <select name="manager_id" id="leadAssignManager" class="js-select" required>
+                            <option value="">Select manager...</option>
+                            @foreach($managers->where('status', \App\Models\User::STATUS_ACTIVE) as $m)
+                                <option value="{{ $m->id }}">{{ $m->name }}</option>
+                            @endforeach
+                        </select>
+                    @else
+                        <!-- <input type="text" class="form-control" value="{{ auth()->user()->name }}" disabled> -->
+                        <input type="hidden" name="manager_id" id="leadAssignManager" value="{{ auth()->id() }}">
+                    @endif
+
+                    <label class="form-label mt-3">Agent <span class="text-secondary">(optional)</span></label>
+                    <select name="agent_id" id="leadAssignAgent" class="js-select"></select>
+
+                    <label class="form-label mt-3">Note <span class="text-secondary">(optional)</span></label>
+                    <textarea name="note" class="form-control" rows="2" maxlength="300"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Assignment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+        
 @endif
 @endsection
 
@@ -546,6 +597,57 @@ document.addEventListener('submit', function (e) {
         }
     );
 });
+</script>
+<script>
+(function () {
+    const modal = document.getElementById('leadAssignModal');
+    if (!modal) return;
+    const form = document.getElementById('leadAssignForm');
+    const manager = document.getElementById('leadAssignManager');
+    const agent = document.getElementById('leadAssignAgent');
+    const AGENTS_URL = "{{ route('ajax.manager-agents', '__ID__') }}";
+
+    // Manager is a hidden input for a logged-in manager, so only a <select> gets search.
+    function makeSearchable(el, options = {}) {
+        if (el.tomselect) el.tomselect.destroy();
+        return new TomSelect(el, { maxOptions: null, plugins: ['dropdown_input'], ...options });
+    }
+
+    const managerTs = manager.tagName === 'SELECT' ? makeSearchable(manager) : null;
+    const agentTs = makeSearchable(agent, { allowEmptyOption: true });
+
+    function setAgents(list) {
+        agentTs.clear(true);
+        agentTs.clearOptions();
+        agentTs.addOption({ value: '', text: 'Unassigned' });
+        agentTs.addOptions(list.map(a => ({ value: String(a.id), text: `${a.name} (${a.user_code})` })));
+        agentTs.refreshOptions(false);
+        agentTs.setValue('', true);
+    }
+
+    function loadAgents() {
+        const id = manager.value;
+        setAgents([]);
+        if (!id) return;
+        fetch(AGENTS_URL.replace('__ID__', id), { headers: { 'Accept': 'application/json' } })
+            .then(r => r.ok ? r.json() : Promise.reject(r.status))
+            .then(list => { if (manager.value === id) setAgents(list); })
+            .catch(() => alert('Could not load agents. Please try again.'));
+    }
+
+    modal.addEventListener('show.bs.modal', e => {
+        const btn = e.relatedTarget;
+        form.reset();
+        form.action = btn.dataset.action;
+        document.getElementById('leadAssignName').textContent = btn.dataset.name;
+        if (managerTs) {
+            managerTs.clear(true);
+            managerTs.setValue(btn.dataset.manager || '', true);
+        }
+        loadAgents();
+    });
+    manager.addEventListener('change', loadAgents);
+})();
 </script>
 @endif
 <script src="https://cdn.jsdelivr.net/npm/litepicker/dist/litepicker.js"></script>

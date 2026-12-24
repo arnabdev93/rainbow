@@ -78,30 +78,34 @@
             </div>
             <div class="col-lg-3 col-md-6">
                 <label class="form-label small mb-1">Campaign</label>
-                <select name="campaign" class="form-select form-select-sm">
+                <select name="campaign" id="filterCampaign" class="js-select">
                     <option value="">All Campaigns</option>
-                    @foreach($campaigns as $c)
-                        <option value="{{ $c }}" {{ request('campaign') === $c ? 'selected' : '' }}>{{ $c }}</option>
+                    @foreach($campaignGroups as $group => $names)
+                        <optgroup label="{{ $group }} ({{ count($names) }})">
+                            @foreach($names as $c)
+                                <option value="{{ $c }}" {{ request('campaign') === $c ? 'selected' : '' }}>{{ $c }}</option>
+                            @endforeach
+                        </optgroup>
                     @endforeach
                 </select>
             </div>
             <div class="col-lg-3 col-md-6">
                 <label class="form-label small mb-1">Ad Set</label>
-                <select name="ad_set_id" class="form-select form-select-sm">
+                <select name="ad_set_id" id="filterAdSet" class="js-select">
                     <option value="">All Ad Sets</option>
                     @foreach($adSets as $as)
-                        <option value="{{ $as->id }}" {{ (string) request('ad_set_id') === (string) $as->id ? 'selected' : '' }}>{{ $as->name }}</option>
+                        <option value="{{ $as->id }}" data-campaigns="{{ $as->campaigns->toJson() }}" {{ (string) request('ad_set_id') === (string) $as->id ? 'selected' : '' }}>{{ $as->name }}</option>
                     @endforeach
                 </select>
             </div>
             @if($isAdmin)
                 <div class="col-lg-3 col-md-6">
                     <label class="form-label small mb-1">Manager</label>
-                    <select name="manager_id" id="filterManager" class="form-select form-select-sm">
+                    <select name="manager_id" id="filterManager" class="js-select">
                         <option value="">All Managers</option>
-                        <option value="none" {{ request('manager_id') === 'none' ? 'selected' : '' }}>— No manager —</option>
+                        <!-- <option value="none" {{ request('manager_id') === 'none' ? 'selected' : '' }}>— No manager —</option> -->
                         @foreach($managers as $m)
-                            <option value="{{ $m->id }}" {{ (string) request('manager_id') === (string) $m->id ? 'selected' : '' }}>{{ $m->name }}</option>
+                            <option value="{{ $m->id }}" {{ (string) request('manager_id') === (string) $m->id ? 'selected' : '' }}>{{ $m->name }} ({{ $m->user_code }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -109,10 +113,10 @@
             @if(! $isAgent)
             <div class="col-lg-3 col-md-6">
                 <label class="form-label small mb-1">Agent</label>
-                <select name="agent_id" id="filterAgent" class="form-select form-select-sm">
+                <select name="agent_id" id="filterAgent" class="js-select">
                     <option value="">All Agents</option>
                     @foreach($agents as $ag)
-                        <option value="{{ $ag->id }}" data-manager="{{ $ag->manager_id }}" {{ (string) request('agent_id') === (string) $ag->id ? 'selected' : '' }}>{{ $ag->name }}</option>
+                        <option value="{{ $ag->id }}" data-manager="{{ $ag->manager_id }}" {{ (string) request('agent_id') === (string) $ag->id ? 'selected' : '' }}>{{ $ag->name }} ({{ $ag->user_code }})</option>
                     @endforeach
                 </select>
             </div>
@@ -219,7 +223,12 @@
                                 <span class="badge {{ $a->is_auto_assign_enabled ? 'bg-green-lt' : 'bg-secondary-lt' }}">{{ $a->is_auto_assign_enabled ? 'ON' : 'OFF' }}</span>
                             @endif
                         </td>
-                        <td><span class="badge bg-{{ $a->statusColor() }}-lt">{{ strtoupper(str_replace('_', ' ', $a->status)) }}</span></td>
+                        <td>
+                            <span class="badge bg-{{ $a->statusColor() }}-lt">{{ strtoupper(str_replace('_', ' ', $a->status)) }}</span>
+                            <div class="small text-secondary">
+                                <span class="ms-1">Last Synced At: {{ $a->last_synced_at?->format('d M Y, H:i:s') ?? '—' }}</span>
+                            </div>
+                        </td>
                         @if($canManage)
                         <td class="text-end">
                             <div class="btn-list flex-nowrap justify-content-end">
@@ -350,22 +359,67 @@ document.addEventListener('submit', function (e) {
 <script src="https://cdn.jsdelivr.net/npm/litepicker/dist/litepicker.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/litepicker/dist/plugins/ranges.js"></script>
 <script>
+// Ad Set filter depends on the selected campaign.
+(function () {
+    const campaign = document.getElementById('filterCampaign');
+    const adSet = document.getElementById('filterAdSet');
+    if (!campaign || !adSet) return;
+
+    const all = @json($adSets->map(fn ($a) => ['value' => (string) $a->id, 'text' => $a->name, 'campaigns' => $a->campaigns])->values());
+    const ts = adSet.tomselect;
+
+    function refresh() {
+        const c = campaign.value;
+        const list = all.filter(a => c == '' || a.campaigns.includes(c));
+        const keep = list.some(a => a.value == adSet.value) ? adSet.value : '';
+        
+        if (ts) {
+            ts.clear(true);
+            ts.clearOptions();
+            ts.addOption({ value: '', text: 'All Ad Sets' });
+            ts.addOptions(list);
+            ts.refreshOptions(false);
+            ts.setValue(keep, true);
+        } else {
+            adSet.replaceChildren(new Option('All Ad Sets', ''), ...list.map(a => new Option(a.text, a.value)));
+            adSet.value = keep;
+        }
+    }
+    campaign.addEventListener('change', refresh);
+    refresh();
+})();
 // Agent filter depends on the selected manager (Super Admin). A manager only ever gets his own agents.
 (function () {
     const mgr = document.getElementById('filterManager');
     const agent = document.getElementById('filterAgent');
     if (!mgr || !agent) return;
-    function refresh(reset) {
+
+    const all = {{ \Illuminate\Support\Js::from($agents->map(fn ($a) => [
+        'value'   => (string) $a->id,
+        'text'    => $a->name . ' (' . $a->user_code . ')',
+        'manager' => (string) $a->manager_id,
+    ])->values()) }};
+    const ts = agent.tomselect;
+
+    function refresh() {
         const m = mgr.value;
-        Array.from(agent.options).forEach(function (o) {
-            if (!o.value) return;
-            const show = m === '' || (m !== 'none' && o.dataset.manager === m);
-            o.hidden = !show; o.disabled = !show;
-        });
-        if (reset || (agent.selectedOptions[0] && agent.selectedOptions[0].disabled)) agent.value = '';
+        const list = all.filter(a => m === '' || a.manager === m);
+        const keep = list.some(a => a.value === agent.value) ? agent.value : '';
+
+        if (ts) {
+            ts.clear(true);
+            ts.clearOptions();
+            ts.addOption({ value: '', text: 'All Agents' });
+            ts.addOptions(list);
+            ts.refreshOptions(false);
+            ts.setValue(keep, true);
+        } else {
+            agent.replaceChildren(new Option('All Agents', ''), ...list.map(a => new Option(a.text, a.value)));
+            agent.value = keep;
+        }
     }
-    mgr.addEventListener('change', function () { refresh(true); });
-    refresh(false);
+    mgr.addEventListener('change', refresh);
+    refresh();
 })();
 
 document.addEventListener('DOMContentLoaded', function () {

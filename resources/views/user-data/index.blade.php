@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'My Data')
-@section('pretitle', 'Data Import')
+@section('title', 'Third Party Leads Import')
+@section('pretitle', 'Third Party Leads Import')
 
 @section('actions')
 <div class="btn-list">

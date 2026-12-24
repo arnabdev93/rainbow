@@ -24,7 +24,10 @@
             </button> -->
         </form>
     @endif
-    <a href="{{ route('leads.index') }}" class="btn btn-outline-secondary">
+    <!-- <a href="{{ route('leads.index') }}" class="btn btn-outline-secondary">
+        <i class="ti ti-arrow-left me-1"></i> Back
+    </a> -->
+    <a href="{{ session('leads.index_url', route('leads.index')) }}" class="btn btn-outline-secondary">
         <i class="ti ti-arrow-left me-1"></i> Back
     </a>
 </div>
@@ -44,6 +47,13 @@
     .if-pair { display: flex; gap: .5rem; align-items: baseline; }
     .if-label { color: #6c7a91; flex: 0 0 4.2rem; }
     .if-value { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+
+    /* For Collapsible - START*/
+        [data-collapse] > .card-header { cursor: pointer; user-select: none; }
+        .collapse-icon { transition: transform .2s; }
+        .is-collapsed .collapse-icon { transform: rotate(-90deg); }
+        .is-collapsed > :not(.card-header) { display: none !important; }
+    /* For Collapsible - END*/
 </style>
 @endpush
 @section('content')
@@ -152,7 +162,7 @@
             </div>
         </div> -->
         <!-- Update Lead Status (Triggers Meta CAPI automatically!) -->
-        <div class="card mb-3">
+        <div class="card mb-3" data-collapse>
             <div class="card-header">
                 <h3 class="card-title">Update Status</h3>
                 @if($lead->isFromMeta())
@@ -185,7 +195,7 @@
             </div>
         </div>
         <!-- Assignment (Super Admin / Manager) -->
-        <div class="card mb-3">
+        <div class="card mb-3" data-collapse>
             <div class="card-header"><h3 class="card-title">Lead Assignment</h3></div>
             <div class="card-body">
                 @if(auth()->user()->isAgent())
@@ -229,7 +239,7 @@
 
         <!-- Meta Ad Details & CAPI Delivery Log -->
         @if($lead->isFromMeta())
-            <div class="card mb-3">
+            <div class="card mb-3" data-collapse>
                 <div class="card-header">
                     <h3 class="card-title"><i class="ti ti-brand-meta text-primary me-1"></i> Meta Lead Ad Attribution</h3>
                 </div>
@@ -264,10 +274,10 @@
             </div>
         @endif
         @if($interestForm->isNotEmpty())
-            <div class="card mb-3">
+            <div class="card mb-3" data-collapse>
                 <div class="card-header">
                     <h3 class="card-title">Interest Forms</h3>
-                    <span class="badge bg-primary-lt ms-auto">{{ $interestForm->count() }}</span>
+                    <span class="badge bg-primary-lt ms-auto">Total: {{ $interestForm->count() }}</span>
                 </div>
                 <div class="list-group list-group-flush interest-list">
                     @foreach($interestForm as $form)
@@ -312,10 +322,10 @@
             </div>
         @endif
         @if($lead->documents->isNotEmpty())
-            <div class="card mb-3">
+            <div class="card mb-3"  data-collapse>
                 <div class="card-header">
                     <h3 class="card-title">Documents</h3>
-                    <span class="badge bg-primary-lt ms-auto">{{ $lead->documents->count() }}</span>
+                    <span class="badge bg-primary-lt ms-auto">Total: {{ $lead->documents->count() }}</span>
                 </div>
                 <div class="list-group list-group-flush interest-list">
                     @foreach($lead->documents->sortByDesc('id') as $doc)
@@ -347,49 +357,6 @@
                 </div>
             </div>
         @endif
-        {{--
-        @if($interestForm)
-            <div class="card mb-3">
-                <div class="card-header"><h3 class="card-title">Lead Interested Details</h3></div>
-                <div class="list-group list-group-flush">
-                    @forelse($interestForm as $instfrm)
-                        <div class="list-group-item">
-                            <div class="d-flex justify-content-between">
-                                <span class="fw-semibold">{{ $instfrm->created_at->format('d M Y, h:i A') }}</span>
-                                <span>
-                                    @if($f->tag)
-                                        <span class="badge bg-primary-lt">{{ $f->tag }}</span>
-                                    @endif
-                                    <span class="badge bg-secondary-lt">{{ ucfirst($f->status) }}</span>
-                                </span>
-                            </div>
-                            <div class="small text-secondary">{{ $f->note }}</div>
-                        </div>
-                    @empty
-                        <div class="list-group-item text-secondary">Lead not interested yet</div>
-                    @endforelse
-                </div>
-                <div class="card-body">
-                    <dl class="row mb-0">
-                        <dt class="col-5 text-secondary">Purpose</dt>
-                        <dd class="col-7">{{ $interestForm->purpose }}</dd>
-
-                        <dt class="col-5 text-secondary">Property Type</dt>
-                        <dd class="col-7">{{ $interestForm->property_type }}</dd>
-
-                        <dt class="col-5 text-secondary">Bedroom Type</dt>
-                        <dd class="col-7">{{ $interestForm->bedroom_type }}</dd>
-
-                        <dt class="col-5 text-secondary">Budget</dt>
-                        <dd class="col-7">{{ $interestForm->budget }}</dd>
-
-                        <dt class="col-5 text-secondary">Timeline</dt>
-                        <dd class="col-7">{{ $interestForm->timeline }}</dd>
-                    </dl>
-                </div>
-            </div>
-        @endif
-        --}}
     </div>
 
     <!-- Right Column: Quick Actions (Call, Note, Follow-Up, Site Visit) + Read-Only Timeline -->
@@ -494,9 +461,19 @@
             </div>
         </div>
         --}}
-        <div class="card mb-3">
-            <div class="card-header"><h3 class="card-title">Follow-Ups</h3></div>
-            <div class="list-group list-group-flush">
+        @if($lead->followUps->count()>0)
+        <div class="card mb-3" data-collapse>
+            <div class="card-header">
+                <h3 class="card-title">Follow-Ups</h3>
+                <div class="ms-auto d-flex gap-2">
+                    @php
+                        $overdue = $lead->followUps->filter->isOverdue()->count();
+                    @endphp
+                    <span class="badge {{ $overdue ? 'bg-red-lt' : 'bg-secondary-lt' }}">Overdue: {{ $overdue }}</span>
+                    <span class="badge bg-primary-lt">Total: {{ $lead->followUps->count() }}</span>
+                </div>
+            </div>
+            <div class="list-group list-group-flush interest-list">
                 @forelse($lead->followUps as $f)
                     <div class="list-group-item">
                         <div class="d-flex justify-content-between">
@@ -515,9 +492,32 @@
                 @endforelse
             </div>
         </div>
+        @endif
 
+        @if($lead->notes->count()>0)
+        <!-- Lead Logs Section -->
+        <div class="card mb-3" data-collapse>
+            <div class="card-header">
+                <h3 class="card-title">Lead Notes</h3>
+                <span class="badge bg-primary-lt ms-auto">Total: {{ $lead->notes->count() }}</span>
+            </div>
+            <div class="list-group list-group-flush interest-list">
+                @forelse($lead->notes as $note)
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between gap-2">
+                            <span class="fw-semibold">{{ $note->author_name }}</span>
+                            <span class="small text-secondary text-nowrap">{{ $note->created_at?->format('d M Y, H:i') }}</span>
+                        </div>
+                        <div class="small text-break">{{ $note->body }}</div>
+                    </div>
+                @empty
+                    <div class="list-group-item text-secondary">No notes yet.</div>
+                @endforelse
+            </div>
+        </div>
+        @endif
         <!-- Complete Read-Only Chronological Lead Log / Audit Trail (LEAD-FR-22, LEAD-FR-23, LEAD-FR-31) -->
-        <div class="card">
+        <div class="card"  data-collapse>
             <div class="card-header">
                 <h3 class="card-title"><i class="ti ti-history me-1"></i> Lead Activity Log & Status Trail</h3>
                 <span class="badge bg-secondary-lt ms-auto">Read-Only Immutable Trail</span>
@@ -668,6 +668,23 @@ document.addEventListener('submit', function (e) {
             messageColor: '#555',
         }
     );
+});
+</script>
+<script>
+document.querySelectorAll('[data-collapse]').forEach(card => {
+    const header = card.querySelector(':scope > .card-header');
+    const icon = document.createElement('i');
+    icon.className = 'ti ti-chevron-down collapse-icon ' + (header.querySelector('.ms-auto') ? 'ms-2' : 'ms-auto');
+    header.appendChild(icon);
+    header.tabIndex = 0;
+    header.setAttribute('role', 'button');
+    header.setAttribute('aria-expanded', 'true');
+
+    const toggle = () => header.setAttribute('aria-expanded', !card.classList.toggle('is-collapsed'));
+    header.addEventListener('click', toggle);
+    header.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    });
 });
 </script>
 @endpush

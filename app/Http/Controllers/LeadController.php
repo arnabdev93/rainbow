@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\Storage;
 use App\Helpers\FirebasePushHelper;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\LeadDocument;
-
 class LeadController extends Controller
 {
     private const BOARD_PAGE_SIZE = 25;
@@ -83,6 +82,7 @@ class LeadController extends Controller
             $boardTotals = collect();
         }
         // \Log::info('Query: ' . $query->toRawSql());
+        session(['leads.index_url' => $request->fullUrl()]);
         return view('leads.index', compact(
             'viewMode',
             'leads',
@@ -394,8 +394,20 @@ class LeadController extends Controller
             abort(403, 'Managers can only assign leads to their own team agents.');
         }
 
+        $before = [$lead->manager_id, $lead->agent_id];
+
         $assignmentService->assign($lead, $manager, $agent, $user, $validated['note'] ?? null);
 
+        // Nothing changed, but a note was written: save it as a lead note.
+        if (! empty($validated['note']) && $before == [$lead->manager_id, $lead->agent_id]) {
+            LeadNote::create([
+                'lead_id' => $lead->id,
+                'user_id' => $user->id,
+                'author_name' => $user->name,
+                'body' => $validated['note'],
+            ]);
+            LeadLogService::record($lead, 'note_added', null, null, $validated['note'], $user, false);
+        }
         return back()->with('success', 'Lead assignment updated and recorded in the audit trail.');
     }
 

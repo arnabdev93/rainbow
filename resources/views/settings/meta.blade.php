@@ -313,6 +313,12 @@
                     <div class="col-12">
                         <input type="text" name="campaign_name" class="form-control form-control-sm" value="Rainbow Properties Q4 Meta Property Leads" placeholder="Campaign Name">
                     </div>
+                    <div class="col-6">
+                        <input type="text" name="ad_set_name" class="form-control form-control-sm" value="UAE Property Buyers" placeholder="Adset Name">
+                    </div>
+                    <div class="col-6">
+                        <input type="text" name="ad_name" class="form-control form-control-sm" value="Luxury Residences Reel" placeholder="Ad Name">
+                    </div>
                     <div class="col-12">
                         <button type="submit" class="btn btn-sm btn-primary w-100">
                             <i class="ti ti-send me-1"></i> Simulate Incoming Meta Lead Ad

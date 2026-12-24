@@ -77,17 +77,42 @@ class AdController extends Controller
             ->when($user->isManager(), fn ($q) => $q->where('manager_id', $user->id))
             ->orderBy('name')->get(['id', 'name', 'user_code', 'manager_id']);
 
+        // Campaign status is derived from its ads: Active if any ad is active, else Paused if any is paused.
+        $campaignGroups = ['Active' => [], 'Paused' => [], 'Others' => []];
+        $visible()->whereNotNull('campaign_name')->where('campaign_name', '!=', '')
+            ->orderBy('campaign_name')->get(['campaign_name', 'status'])
+            ->groupBy('campaign_name')
+            ->each(function ($rows, $name) use (&$campaignGroups) {
+                $statuses = $rows->map(fn ($ad) => strtoupper((string) $ad->status));
+                $group = $statuses->contains('ACTIVE') ? 'Active'
+                    : ($statuses->contains(fn ($s) => str_contains($s, 'PAUSED')) ? 'Paused' : 'Others');
+                $campaignGroups[$group][] = (string) $name;
+            });
+
+        $adSets = $isAdmin
+            ? AdSet::orderBy('name')->get(['id', 'name', 'campaign_name'])
+            : AdSet::whereIn('id', $visible()->whereNotNull('ad_set_id')->select('ad_set_id'))->orderBy('name')->get(['id', 'name', 'campaign_name']);
+
+        // Campaigns each ad set belongs to, so the Ad Set filter can follow the Campaign filter.
+        $adSetCampaigns = $visible()->whereNotNull('ad_set_id')->whereNotNull('campaign_name')
+            ->get(['ad_set_id', 'campaign_name'])
+            ->groupBy('ad_set_id')
+            ->map(fn ($rows) => $rows->pluck('campaign_name'));
+
+        foreach ($adSets as $adSet) {
+            $adSet->campaigns = collect($adSetCampaigns->get($adSet->id))
+                ->push($adSet->campaign_name)->filter()->unique()->values();
+        }
+
         return view('ads.index', [
             'ads' => $query->orderByDesc('created_at')->paginate(20)->withQueryString(),
             'canManage' => true, // every role may manage ads
             'isAdmin' => $isAdmin,
             'isAgent' => $isAgent,
-            'managers' => $isAdmin ? User::managers()->active()->orderBy('name')->get() : collect(),
+            'managers' => $isAdmin ? User::managers()->active()->orderBy('name')->get(['id','name','user_code']) : collect(),
             'agents' => $agents,
-            'campaigns' => $visible()->whereNotNull('campaign_name')->where('campaign_name', '!=', '')->distinct()->orderBy('campaign_name')->pluck('campaign_name'),
-            'adSets' => $isAdmin
-                ? AdSet::orderBy('name')->get(['id', 'name'])
-                : AdSet::whereIn('id', $visible()->whereNotNull('ad_set_id')->select('ad_set_id'))->orderBy('name')->get(['id', 'name']),
+            'campaignGroups' => array_filter($campaignGroups),
+            'adSets' => $adSets,
             'totalCount' => $visible()->count(),
             'unassignedCount' => $isAdmin ? $visible()->whereNull('manager_id')->count() : $visible()->whereNull('agent_id')->count(),
             'lastSyncedAt' => CrmSetting::getValue('meta_ads_last_synced_at'),

@@ -47,9 +47,12 @@ class MetaWebhookController extends Controller
                 return response()->json(['error' => 'Invalid signature'], 403);
             }
         }
-
+        \Log::info("WebhookHandle::processWebhookPayload::");
         $leads = $metaLeadService->processWebhookPayload($request->all());
-
+        \Log::info("WebhookHandle::",[
+            'status' => 'ok',
+            'ingested' => count($leads),
+        ]);
         return response()->json([
             'status' => 'ok',
             'ingested' => count($leads),

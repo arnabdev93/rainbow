@@ -59,13 +59,13 @@ class ManagerController extends Controller
             'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'panel_access' => ['nullable', 'boolean'],
-            'permissions' => ['nullable', 'array'],
-            'permissions.*' => [Rule::in([User::PERM_MANAGE_AGENTS, User::PERM_MANAGE_MANAGERS])],
+            // 'permissions' => ['nullable', 'array'],
+            // 'permissions.*' => [Rule::in([User::PERM_MANAGE_AGENTS, User::PERM_MANAGE_MANAGERS])],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
         ]);
 
         $panelAccess = $request->boolean('panel_access');
-        $permissions = $panelAccess ? array_values($validated['permissions'] ?? []) : [];
+        // $permissions = $panelAccess ? array_values($validated['permissions'] ?? []) : [];
 
         if ($panelAccess && empty($permissions)) {
             return back()->withInput()->withErrors(['permissions' => 'Select at least one permission when admin panel access is granted.']);
@@ -81,7 +81,7 @@ class ManagerController extends Controller
             'email' => $validated['email'],
             'role' => User::ROLE_MANAGER,
             'panel_access' => $panelAccess,
-            'permissions' => $permissions,
+            // 'permissions' => $permissions,
             'status' => User::STATUS_ACTIVE,
             'avatar' => $avatarPath,
             'must_change_password' => $panelAccess,
@@ -90,7 +90,7 @@ class ManagerController extends Controller
 
         AuditService::record('Manager', $manager->id, "{$manager->user_code} ({$manager->name})", 'created', null, [
             'panel_access' => $panelAccess,
-            'permissions' => $permissions
+            // 'permissions' => $permissions
             // 'pass' => $plainPassword
         ]);
 
@@ -131,25 +131,25 @@ class ManagerController extends Controller
             'phone' => ['required', 'string', 'max:30', Rule::unique('users', 'phone')->ignore($manager->id)],
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($manager->id)],
             'panel_access' => ['nullable', 'boolean'],
-            'permissions' => ['nullable', 'array'],
-            'permissions.*' => [Rule::in([User::PERM_MANAGE_AGENTS, User::PERM_MANAGE_MANAGERS])],
+            // 'permissions' => ['nullable', 'array'],
+            // 'permissions.*' => [Rule::in([User::PERM_MANAGE_AGENTS, User::PERM_MANAGE_MANAGERS])],
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
         ]);
 
         $wasPanelEnabled = $manager->panel_access;
         $panelAccess = $request->boolean('panel_access');
-        $permissions = $panelAccess ? array_values($validated['permissions'] ?? []) : [];
+        // $permissions = $panelAccess ? array_values($validated['permissions'] ?? []) : [];
 
-        if ($panelAccess && empty($permissions)) {
-            return back()->withInput()->withErrors(['permissions' => 'Select at least one permission when admin panel access is granted.']);
-        }
+        // if ($panelAccess && empty($permissions)) {
+        //     return back()->withInput()->withErrors(['permissions' => 'Select at least one permission when admin panel access is granted.']);
+        // }
 
         $old = [
             'name' => $manager->name,
             'phone' => $manager->phone,
             'email' => $manager->email,
             'panel_access' => $manager->panel_access,
-            'permissions' => $manager->permissions,
+            // 'permissions' => $manager->permissions,
         ];
 
         $updateData = [
@@ -157,7 +157,7 @@ class ManagerController extends Controller
             'phone' => $validated['phone'],
             'email' => $validated['email'],
             'panel_access' => $panelAccess,
-            'permissions' => $permissions,
+            // 'permissions' => $permissions,
         ];
 
         if ($request->hasFile('avatar')) {
@@ -189,7 +189,7 @@ class ManagerController extends Controller
             'phone' => $manager->phone,
             'email' => $manager->email,
             'panel_access' => $manager->panel_access,
-            'permissions' => $manager->permissions,
+            // 'permissions' => $manager->permissions,
         ]);
 
         return redirect()->route('managers.index')->with('success', $flash);

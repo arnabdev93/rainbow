@@ -199,6 +199,7 @@ class AdService
             $params = [
                 'fields' => 'id,name,status,effective_status,adset_id,adset{name},campaign_id,campaign{name}',
                 'limit' => 200,
+                'effective_status' => json_encode(['ACTIVE']),// Only pull ads that are actually running (Meta's effective_status = ACTIVE)
                 'access_token' => $token,
             ];
 
@@ -208,9 +209,11 @@ class AdService
                 if (! $res->successful()) {
                     throw new RuntimeException("Meta API error for {$accountId}: " . ($res->json('error.message') ?? $res->body()));
                 }
-
                 foreach ($res->json('data') ?? [] as $row) {
                     if (empty($row['id'])) {
+                        continue;
+                    }
+                    if (strtoupper((string) ($row['effective_status'] ?? $row['status'] ?? 'ACTIVE')) !== 'ACTIVE') {
                         continue;
                     }
                     $total++;
